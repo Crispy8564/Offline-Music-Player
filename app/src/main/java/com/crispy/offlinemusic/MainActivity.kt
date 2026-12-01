@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.launch
+import java.io.ByteArrayInputStream
+import java.util.zip.ZipInputStream
 
 private data class Track(val uri: String, val title: String, val artist: String = "Unknown artist")
 
@@ -99,7 +101,19 @@ private fun OfflineMusicScreen(
             if (saved != null) for (i in 0 until saved.length()) add(saved.optString(i))
         }
     }
-    val playlists = remember { mutableStateMapOf<String, MutableList<String>>() }
+    val playlists = remember {
+        mutableStateMapOf<String, MutableList<String>>().apply {
+            val saved = runCatching { JSONObject(prefs.getString("playlists", "{}")) }.getOrNull()
+            if (saved != null) {
+                val keys = saved.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val arr = saved.optJSONArray(key) ?: JSONArray()
+                    put(key, MutableList(arr.length()) { i -> arr.optString(i) })
+                }
+            }
+        }
+    }
     var selectedTab by remember { mutableStateOf("Songs") }
     var current by remember { mutableStateOf<Track?>(null) }
     var playing by remember { mutableStateOf(false) }
@@ -122,6 +136,11 @@ private fun OfflineMusicScreen(
         favourites.forEach { array.put(it) }
         prefs.edit().putString("favourites", array.toString()).apply()
     }
+    fun savePlaylists() {
+        val obj = JSONObject()
+        playlists.forEach { (name, songs) -> obj.put(name, JSONArray(songs)) }
+        prefs.edit().putString("playlists", obj.toString()).apply()
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { uri ->
@@ -137,6 +156,30 @@ private fun OfflineMusicScreen(
         }
         saveTracks()
         if (uris.isNotEmpty()) message = "Added ${uris.size} file(s) to your library"
+    }
+
+    val spotifyImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                message = "Importing Spotify playlists…"
+                try {
+                    runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    val imported = importSpotifyPlaylists(context, uri)
+                    if (imported.isEmpty()) {
+                        message = "No playlists found. Choose the Spotify playlist JSON file or the original Spotify data ZIP."
+                    } else {
+                        imported.forEach { (name, songs) ->
+                            val uniqueName = if (playlists.containsKey(name)) "$name (Spotify)" else name
+                            playlists[uniqueName] = songs.toMutableList()
+                        }
+                        savePlaylists()
+                        message = "Imported ${imported.size} Spotify playlist(s). Song lists are saved in your app."
+                    }
+                } catch (e: Exception) {
+                    message = "Import failed: ${e.message ?: "Please select your Spotify data ZIP or playlist JSON."}"
+                }
+            }
+        }
     }
 
     val visibleTracks = (if (selectedTab == "Favourites") tracks.filter { favourites.contains(it.uri) } else tracks)
@@ -306,7 +349,15 @@ private fun OfflineMusicScreen(
                         }
                     }
                 } else if (selectedTab == "Playlists") {
-                    if (playlists.isEmpty()) EmptyState("No playlists yet", "Create a playlist, then add songs from your library.")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { spotifyImportPicker.launch(arrayOf("application/zip", "application/json", "text/*", "*/*")) }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text("IMPORT SPOTIFY")
+                        }
+                        OutlinedButton(onClick = { showCreate = true }) {
+                            Icon(Icons.Default.Add, null); Text("NEW")
+                        }
+                    }
+                    if (playlists.isEmpty()) EmptyState("No playlists yet", "Import your Spotify data ZIP or create a playlist.")
                     else playlists.keys.toList().forEach { name ->
                         Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { message = "Playlist: $name (${playlists[name]?.size ?: 0} songs)" }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
                             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -357,6 +408,7 @@ private fun OfflineMusicScreen(
                 val name = playlistName.trim()
                 if (name.isNotEmpty()) {
                     playlists[name] = mutableListOf()
+                    savePlaylists()
                     playlistName = ""
                     showCreate = false
                     message = "Playlist created. Adding tracks is the next improvement."
@@ -365,6 +417,68 @@ private fun OfflineMusicScreen(
         },
         dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
     )
+}
+
+
+private fun importSpotifyPlaylists(context: Context, uri: Uri): List<Pair<String, List<String>>> {
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: throw IllegalArgumentException("The selected file could not be opened.")
+
+    val jsonFiles = mutableListOf<Pair<String, String>>()
+    val zipEntries = runCatching {
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (!entry.isDirectory && entry.name.endsWith(".json", true)) {
+                    val content = zip.readBytes().toString(Charsets.UTF_8)
+                    jsonFiles.add(entry.name to content)
+                }
+                zip.closeEntry()
+            }
+        }
+    }.isSuccess
+
+    if (!zipEntries || jsonFiles.isEmpty()) {
+        jsonFiles.add("selected.json" to bytes.toString(Charsets.UTF_8))
+    }
+
+    val output = mutableListOf<Pair<String, List<String>>>()
+    for ((fileName, raw) in jsonFiles) {
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: continue
+        val playlistsArray = root.optJSONArray("playlists")
+            ?: if (fileName.contains("playlist", true)) JSONArray().put(root) else null
+            ?: continue
+
+        for (i in 0 until playlistsArray.length()) {
+            val playlist = playlistsArray.optJSONObject(i) ?: continue
+            val name = playlist.optString("name").takeIf { it.isNotBlank() } ?: "Imported playlist"
+            val items = playlist.optJSONArray("items")
+                ?: playlist.optJSONArray("tracks")
+                ?: JSONArray()
+            val songs = mutableListOf<String>()
+            for (j in 0 until items.length()) {
+                val item = items.optJSONObject(j) ?: continue
+                val track = item.optJSONObject("track") ?: item.optJSONObject("item") ?: item
+                val title = track.optString("trackName").takeIf { it.isNotBlank() }
+                    ?: track.optString("name").takeIf { it.isNotBlank() }
+                    ?: track.optString("title").takeIf { it.isNotBlank() }
+                    ?: continue
+                val artist = track.optString("artistName").takeIf { it.isNotBlank() }
+                    ?: track.optString("artist").takeIf { it.isNotBlank() }
+                    ?: track.optJSONArray("artists")?.let { artists ->
+                        (0 until artists.length()).mapNotNull { idx ->
+                            val a = artists.opt(idx)
+                            if (a is JSONObject) a.optString("name").takeIf { it.isNotBlank() }
+                            else a?.toString()?.takeIf { it.isNotBlank() }
+                        }.joinToString(", ").takeIf { it.isNotBlank() }
+                    }
+                    ?: "Unknown artist"
+                songs.add("$title — $artist")
+            }
+            if (songs.isNotEmpty()) output.add(name to songs)
+        }
+    }
+    return output.distinctBy { it.first }
 }
 
 @Composable
