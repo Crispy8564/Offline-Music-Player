@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.launch
 
 private data class Track(val uri: String, val title: String, val artist: String = "Unknown artist")
 
@@ -107,6 +108,9 @@ private fun OfflineMusicScreen(
     var playlistName by remember { mutableStateOf("") }
     var shuffle by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var discoveryResults by remember { mutableStateOf<List<ArchiveTrack>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     fun saveTracks() {
         val array = JSONArray()
@@ -171,7 +175,7 @@ private fun OfflineMusicScreen(
                         }
                     }
                     NavigationBar(containerColor = Color(0xFF101419)) {
-                        listOf("Songs", "Favourites", "Playlists").forEach { tab ->
+                        listOf("Songs", "Favourites", "Playlists", "Discover").forEach { tab ->
                             NavigationBarItem(
                                 selected = selectedTab == tab, onClick = { selectedTab = tab },
                                 icon = { Icon(if (tab == "Favourites") Icons.Default.Favorite else if (tab == "Playlists") Icons.Default.QueueMusic else Icons.Default.FolderOpen, tab) },
@@ -240,12 +244,68 @@ private fun OfflineMusicScreen(
                 OutlinedTextField(
                     value = search, onValueChange = { search = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Find a track or artist") },
+                    placeholder = { Text(if (selectedTab == "Discover") "Search free music" else "Find a track or artist") },
                     leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = Color(0xFFB7F36B)) },
                     singleLine = true, shape = RoundedCornerShape(18.dp)
                 )
                 Spacer(Modifier.height(10.dp))
-                if (selectedTab == "Playlists") {
+                if (selectedTab == "Discover") {
+                    Text("FREE MUSIC DISCOVERY", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("Search music with selected Creative Commons / public-domain licence markers. Check the source licence before reuse.", color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
+                    Button(
+                        onClick = {
+                            if (search.isBlank()) message = "Enter an artist, genre or track name first."
+                            else scope.launch {
+                                searching = true
+                                message = "Searching Internet Archive…"
+                                try {
+                                    discoveryResults = FreeMusicArchive.search(search)
+                                    message = if (discoveryResults.isEmpty()) "No matching MP3s with supported licence information were found. Try another search." else "Found ${discoveryResults.size} downloadable track(s)."
+                                } catch (e: Exception) {
+                                    message = "Search failed: ${e.message ?: "Please try again."}"
+                                } finally { searching = false }
+                            }
+                        },
+                        enabled = !searching,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color.Black)
+                    ) { Text(if (searching) "SEARCHING…" else "SEARCH FREE MUSIC", fontWeight = FontWeight.Bold) }
+                    LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                        items(discoveryResults, key = { it.identifier + it.fileName }) { result ->
+                            Card(
+                                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))
+                            ) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(result.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(result.creator, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                                    Text("Licence: ${result.licenseUrl.substringAfterLast('/').uppercase()}", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                message = "Downloading ${result.title}…"
+                                                try {
+                                                    val uri = FreeMusicArchive.download(context, result)
+                                                    if (tracks.none { it.uri == uri.toString() }) {
+                                                        tracks.add(Track(uri.toString(), result.title, result.creator))
+                                                        saveTracks()
+                                                    }
+                                                    message = "Downloaded ${result.title} to Music/Offline Music"
+                                                } catch (e: Exception) {
+                                                    message = "Download failed: ${e.message ?: "Please try again."}"
+                                                }
+                                            }
+                                        }) {
+                                            Icon(Icons.Default.Add, null, tint = Color(0xFFB7F36B))
+                                            Text("DOWNLOAD", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (selectedTab == "Playlists") {
                     if (playlists.isEmpty()) EmptyState("No playlists yet", "Create a playlist, then add songs from your library.")
                     else playlists.keys.toList().forEach { name ->
                         Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { message = "Playlist: $name (${playlists[name]?.size ?: 0} songs)" }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
