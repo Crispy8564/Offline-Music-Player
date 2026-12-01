@@ -30,6 +30,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -182,21 +183,72 @@ private fun OfflineMusicScreen(
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (selectedTab == "Songs") "Your library" else selectedTab, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text("${tracks.size} songs stored on this phone", color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier.fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF263C32), Color(0xFF17242A), Color(0xFF30243C))
+                            ),
+                            RoundedCornerShape(28.dp)
+                        )
+                        .padding(20.dp)
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(color = Color(0x33B7F36B), shape = RoundedCornerShape(50)) {
+                                Text("OFFLINE MODE READY", modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp), color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFB7F36B), modifier = Modifier.size(25.dp))
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Text(
+                            if (selectedTab == "Songs") "Your sound.\nYour rules." else selectedTab,
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Black,
+                            lineHeight = 37.sp,
+                            color = Color.White
+                        )
+                        Spacer(Modifier.height(7.dp))
+                        Text(
+                            "${tracks.size} tracks in your personal library",
+                            color = Color(0xFFCFD8D3),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(17.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = { if (selectedTab == "Playlists") showCreate = true else picker.launch(arrayOf("audio/mpeg", "audio/*")) },
+                                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFB7F36B))
+                            ) {
+                                Text(if (selectedTab == "Playlists") "CREATE PLAYLIST" else "ADD YOUR MUSIC", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Spacer(Modifier.width(5.dp))
+                                Icon(Icons.Default.Add, null)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text("NO DATA NEEDED", color = Color(0xFF9BA3AD), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                        }
                     }
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (selectedTab == "Songs") "LIBRARY" else selectedTab.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
                     if (selectedTab == "Playlists") FilledTonalIconButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, "Create playlist") }
                 }
-                Spacer(Modifier.height(14.dp))
-                OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search your music") }, singleLine = true, shape = RoundedCornerShape(16.dp))
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = search, onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Find a track or artist") },
+                    leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = Color(0xFFB7F36B)) },
+                    singleLine = true, shape = RoundedCornerShape(18.dp)
+                )
+                Spacer(Modifier.height(10.dp))
                 if (selectedTab == "Playlists") {
                     if (playlists.isEmpty()) EmptyState("No playlists yet", "Create a playlist, then add songs from your library.")
                     else playlists.keys.toList().forEach { name ->
-                        Card(Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { message = "Playlist: $name (${playlists[name]?.size ?: 0} songs)" }, colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
+                        Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { message = "Playlist: $name (${playlists[name]?.size ?: 0} songs)" }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
                             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFB7F36B)); Spacer(Modifier.width(12.dp))
                                 Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
@@ -217,7 +269,7 @@ private fun OfflineMusicScreen(
                     LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
                         items(visibleTracks, key = { it.uri }) { track ->
                             Row(Modifier.fillMaxWidth().clickable { current = track; playTrack(Uri.parse(track.uri)) { playing = it } }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(46.dp).background(Color(0xFF202832), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFB7F36B)) }
+                                Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Color(0xFF314A3B), Color(0xFF263044))), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.GraphicEq, null, tint = Color(0xFFB7F36B), modifier = Modifier.size(25.dp)) }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
