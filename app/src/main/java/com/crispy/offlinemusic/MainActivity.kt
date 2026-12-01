@@ -269,7 +269,7 @@ private fun OfflineMusicScreen(
                     LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
                         items(visibleTracks, key = { it.uri }) { track ->
                             Row(Modifier.fillMaxWidth().clickable { current = track; playTrack(Uri.parse(track.uri)) { playing = it } }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Color(0xFF314A3B), Color(0xFF263044))), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.GraphicEq, null, tint = Color(0xFFB7F36B), modifier = Modifier.size(25.dp)) }
+                                Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Color(0xFF314A3B), Color(0xFF263044))), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFB7F36B), modifier = Modifier.size(25.dp)) }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
