@@ -359,11 +359,16 @@ private fun OfflineMusicScreen(
                     }
                     if (playlists.isEmpty()) EmptyState("No playlists yet", "Import your Spotify data ZIP or create a playlist.")
                     else playlists.keys.toList().forEach { name ->
-                        Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { message = "Playlist: $name (${playlists[name]?.size ?: 0} songs)" }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
-                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFB7F36B)); Spacer(Modifier.width(12.dp))
-                                Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                                Text("${playlists[name]?.size ?: 0}", color = Color.Gray)
+                        Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
+                            Column(Modifier.padding(16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFB7F36B)); Spacer(Modifier.width(12.dp))
+                                    Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                    Text("${playlists[name]?.size ?: 0}", color = Color.Gray)
+                                }
+                                playlists[name]?.forEach { song ->
+                                    Text(song, color = Color(0xFFB9C1CA), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 36.dp, top = 7.dp))
+                                }
                             }
                         }
                     }
