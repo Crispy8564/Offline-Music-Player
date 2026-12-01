@@ -46,15 +46,17 @@ object FreeMusicArchive {
     suspend fun search(query: String): List<ArchiveTrack> = withContext(Dispatchers.IO) {
         val safeQuery = query.trim().take(80)
         if (safeQuery.isBlank()) return@withContext emptyList()
-        val licenseQuery = "(licenseurl:\"*by-4.0*\" OR licenseurl:\"*by-sa-4.0*\" OR licenseurl:\"*zero/1.0*\" OR licenseurl:\"*mark/1.0*\")"
-        val q = "mediatype:audio AND ${licenseQuery} AND (${safeQuery})"
-        val fields = "identifier,title,creator,licenseurl"
+        // Search title and creator first. Internet Archive's licence field is not
+        // consistently searchable with wildcard clauses, so validate the licence
+        // against each item's metadata after retrieving the candidate results.
+        val luceneSafe = safeQuery.replace(Regex("""([+\\-!(){}\\[\\]^"~*?:\\\\/]|&&|\\|\\|)""")) { match -> "\\\\${match.value}" }
+        val q = "mediatype:audio AND (title:\\\"${luceneSafe}\\\" OR creator:\\\"${luceneSafe}\\\")"
         val url = "https://archive.org/advancedsearch.php?q=" +
             URLEncoder.encode(q, "UTF-8") + "&fl[]=" + URLEncoder.encode("identifier", "UTF-8") +
             "&fl[]=" + URLEncoder.encode("title", "UTF-8") +
             "&fl[]=" + URLEncoder.encode("creator", "UTF-8") +
             "&fl[]=" + URLEncoder.encode("licenseurl", "UTF-8") +
-            "&rows=20&page=1&output=json"
+            "&rows=50&page=1&output=json"
         val docs = getJson(url).optJSONObject("response")?.optJSONArray("docs")
             ?: return@withContext emptyList()
         val results = mutableListOf<ArchiveTrack>()
@@ -65,9 +67,15 @@ object FreeMusicArchive {
             val creator = item.opt("creator")?.let { value ->
                 if (value is org.json.JSONArray) value.optString(0) else value.toString()
             } ?: "Unknown artist"
-            val license = item.optString("licenseurl")
-            if (id.isBlank() || allowedLicenseMarkers.none { license.contains(it, true) }) continue
+            if (id.isBlank()) continue
             val metadata = runCatching { getJson("https://archive.org/metadata/${Uri.encode(id)}") }.getOrNull() ?: continue
+            val metadataInfo = metadata.optJSONObject("metadata")
+            val license = sequenceOf(
+                item.optString("licenseurl"),
+                metadataInfo?.optString("licenseurl").orEmpty(),
+                metadataInfo?.optString("rights").orEmpty()
+            ).firstOrNull { candidate -> allowedLicenseMarkers.any { candidate.contains(it, true) } }.orEmpty()
+            if (license.isBlank()) continue
             val files = metadata.optJSONArray("files") ?: continue
             var mp3: String? = null
             for (j in 0 until files.length()) {
