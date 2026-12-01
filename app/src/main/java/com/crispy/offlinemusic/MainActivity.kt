@@ -35,10 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.WebChromeClient
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.launch
@@ -114,7 +110,6 @@ private fun OfflineMusicScreen(
     var message by remember { mutableStateOf("") }
     var discoveryResults by remember { mutableStateOf<List<ArchiveTrack>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
-    var onlineSearchOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun saveTracks() {
@@ -246,7 +241,7 @@ private fun OfflineMusicScreen(
                     if (selectedTab == "Playlists") FilledTonalIconButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, "Create playlist") }
                 }
                 Spacer(Modifier.height(10.dp))
-                if (!(selectedTab == "Discover" && onlineSearchOpen)) {
+                {
                     OutlinedTextField(
                         value = search, onValueChange = { search = it },
                         modifier = Modifier.fillMaxWidth(),
@@ -257,99 +252,55 @@ private fun OfflineMusicScreen(
                     Spacer(Modifier.height(10.dp))
                 }
                 if (selectedTab == "Discover") {
-                    if (onlineSearchOpen) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("ONLINE MUSIC SEARCH", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { onlineSearchOpen = false }) { Text("BACK") }
-                        }
-                        Text("Search and preview in the embedded website. File downloads are disabled here; only save music you are authorised to download.", color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp))
-                        AndroidView(
-                            factory = { viewContext ->
-                                WebView(viewContext).apply {
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.javaScriptCanOpenWindowsAutomatically = false
-                                    settings.setSupportMultipleWindows(false)
-                                    webChromeClient = WebChromeClient()
-                                    webViewClient = object : WebViewClient() {
-                                        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                                            val lower = url.lowercase()
-                                            if (lower.endsWith(".mp3") || lower.endsWith(".m4a") || lower.endsWith(".flac") ||
-                                                lower.endsWith(".opus") || lower.endsWith(".wav") || lower.endsWith(".mp4") ||
-                                                lower.contains("download=")) {
-                                                message = "Downloads are disabled in the in-app search. Use only authorised music sources."
-                                                return true
-                                            }
-                                            return false
-                                        }
-                                    }
-                                    setDownloadListener { _, _, _, _, _ ->
-                                        message = "Download blocked. Only download tracks you have permission to save."
-                                    }
-                                    loadUrl("https://en1.mygomp3.com/")
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().weight(1f)
-                        )
-                    } else {
-                        Text("ONLINE MUSIC SEARCH", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Text("Search and preview music from an online music search website. Internet connection required.", color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
-                        OutlinedButton(
-                            onClick = { onlineSearchOpen = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB7F36B))
-                        ) { Text("OPEN ONLINE MUSIC SEARCH", fontWeight = FontWeight.Bold) }
-                        Spacer(Modifier.height(12.dp))
-                        Text("FREE MUSIC DISCOVERY", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Text("Search music with selected Creative Commons / public-domain licence markers. Check the source licence before reuse.", color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
-                        Button(
-                            onClick = {
-                                if (search.isBlank()) message = "Enter an artist, genre or track name first."
-                                else scope.launch {
-                                    searching = true
-                                    message = "Searching Internet Archive…"
-                                    try {
-                                        discoveryResults = FreeMusicArchive.search(search)
-                                        message = if (discoveryResults.isEmpty()) "No matching MP3s with supported licence information were found. Try another search." else "Found ${discoveryResults.size} downloadable track(s)."
-                                    } catch (e: Exception) {
-                                        message = "Search failed: ${e.message ?: "Please try again."}"
-                                    } finally { searching = false }
-                                }
-                            },
-                            enabled = !searching,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color.Black)
-                        ) { Text(if (searching) "SEARCHING…" else "SEARCH FREE MUSIC", fontWeight = FontWeight.Bold) }
-                        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                            items(discoveryResults, key = { it.identifier + it.fileName }) { result ->
-                                Card(
-                                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))
-                                ) {
-                                    Column(Modifier.padding(14.dp)) {
-                                        Text(result.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Text(result.creator, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
-                                        Text("Licence: ${result.licenseUrl.substringAfterLast('/').uppercase()}", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                            TextButton(onClick = {
-                                                scope.launch {
-                                                    message = "Downloading ${result.title}…"
-                                                    try {
-                                                        val uri = FreeMusicArchive.download(context, result)
-                                                        if (tracks.none { it.uri == uri.toString() }) {
-                                                            tracks.add(Track(uri.toString(), result.title, result.creator))
-                                                            saveTracks()
-                                                        }
-                                                        message = "Downloaded ${result.title} to Music/Offline Music"
-                                                    } catch (e: Exception) {
-                                                        message = "Download failed: ${e.message ?: "Please try again."}"
+                    Text("MUSIC DISCOVERY", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("Search by song title or artist. Results appear right here — no external website needed. Internet connection required.", color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
+                    Button(
+                        onClick = {
+                            if (search.isBlank()) message = "Enter a song title or artist first."
+                            else scope.launch {
+                                searching = true
+                                message = "Searching free music…"
+                                try {
+                                    discoveryResults = FreeMusicArchive.search(search)
+                                    message = if (discoveryResults.isEmpty()) "No matching tracks with supported licence information were found. Try another title." else "Found ${discoveryResults.size} matching track(s)."
+                                } catch (e: Exception) {
+                                    message = "Search failed: ${e.message ?: "Please try again."}"
+                                } finally { searching = false }
+                            }
+                        },
+                        enabled = !searching,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color.Black)
+                    ) { Text(if (searching) "SEARCHING…" else "SEARCH MUSIC", fontWeight = FontWeight.Bold) }
+                    LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                        items(discoveryResults, key = { it.identifier + it.fileName }) { result ->
+                            Card(
+                                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))
+                            ) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(result.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(result.creator, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                                    Text("Licence: ${result.licenseUrl.substringAfterLast('/').uppercase()}", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                message = "Downloading ${result.title}…"
+                                                try {
+                                                    val uri = FreeMusicArchive.download(context, result)
+                                                    if (tracks.none { it.uri == uri.toString() }) {
+                                                        tracks.add(Track(uri.toString(), result.title, result.creator))
+                                                        saveTracks()
                                                     }
+                                                    message = "Downloaded ${result.title} to Music/Offline Music"
+                                                } catch (e: Exception) {
+                                                    message = "Download failed: ${e.message ?: "Please try again."}"
                                                 }
-                                            }) {
-                                                Icon(Icons.Default.Add, null, tint = Color(0xFFB7F36B))
-                                                Text("DOWNLOAD", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold)
                                             }
+                                        }) {
+                                            Icon(Icons.Default.Add, null, tint = Color(0xFFB7F36B))
+                                            Text("DOWNLOAD", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
