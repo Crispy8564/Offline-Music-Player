@@ -357,17 +357,74 @@ private fun OfflineMusicScreen(
                             Icon(Icons.Default.Add, null); Text("NEW")
                         }
                     }
-                    if (playlists.isEmpty()) EmptyState("No playlists yet", "Import your Spotify data ZIP or create a playlist.")
+                    Text(
+                        "Spotify imports bring in playlist names and track details. To play a song offline, its audio file must also be on your phone — import your MP3s above and matching tracks become playable here.",
+                        color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    if (playlists.isEmpty()) EmptyState("No playlists yet", "Import a Spotify playlist or create one.")
                     else playlists.keys.toList().forEach { name ->
+                        val songs = playlists[name].orEmpty()
+                        val playableCount = songs.count { song ->
+                            val title = song.substringBefore(" — ").trim()
+                            val artist = song.substringAfter(" — ", "").trim()
+                            tracks.any { local ->
+                                normaliseTrackText(local.title) == normaliseTrackText(title) &&
+                                    (artist.isBlank() || artist.equals("Unknown artist", true) ||
+                                     normaliseTrackText(local.artist) == normaliseTrackText(artist))
+                            }
+                        }
                         Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
                             Column(Modifier.padding(16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFB7F36B)); Spacer(Modifier.width(12.dp))
-                                    Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                                    Text("${playlists[name]?.size ?: 0}", color = Color.Gray)
+                                    Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFB7F36B))
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(name, fontWeight = FontWeight.SemiBold)
+                                        Text("$playableCount of ${songs.size} ready to play", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text("${songs.size}", color = Color.Gray)
                                 }
-                                playlists[name]?.forEach { song ->
-                                    Text(song, color = Color(0xFFB9C1CA), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 36.dp, top = 7.dp))
+                                if (songs.isNotEmpty()) {
+                                    HorizontalDivider(color = Color(0xFF29313A), modifier = Modifier.padding(top = 10.dp))
+                                    songs.forEachIndexed { index, song ->
+                                        val title = song.substringBefore(" — ").trim()
+                                        val artist = song.substringAfter(" — ", "").trim()
+                                        val local = tracks.firstOrNull { candidate ->
+                                            normaliseTrackText(candidate.title) == normaliseTrackText(title) &&
+                                                (artist.isBlank() || artist.equals("Unknown artist", true) ||
+                                                 normaliseTrackText(candidate.artist) == normaliseTrackText(artist))
+                                        }
+                                        Row(
+                                            Modifier.fillMaxWidth()
+                                                .clickable(enabled = local != null) {
+                                                    local?.let {
+                                                        current = it
+                                                        playTrack(Uri.parse(it.uri)) { playing = it }
+                                                    }
+                                                }
+                                                .padding(vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                if (local != null) Icons.Default.PlayArrow else Icons.Default.FolderOpen,
+                                                null,
+                                                tint = if (local != null) Color(0xFFB7F36B) else Color.Gray
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text("$title", maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFE6E9ED), style = MaterialTheme.typography.bodyMedium)
+                                                Text(
+                                                    if (local != null) artist.ifBlank { local.artist } else "Audio file not on this device",
+                                                    color = if (local != null) Color(0xFF9BA3AD) else Color(0xFFD2A66B),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            if (local != null) Text("PLAY", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        }
+                                        if (index < songs.lastIndex) HorizontalDivider(color = Color(0xFF222830))
+                                    }
                                 }
                             }
                         }
@@ -517,6 +574,15 @@ private fun importSpotifyPlaylists(context: Context, uri: Uri): List<Pair<String
     }
     return output.distinctBy { it.first }
 }
+
+
+private fun normaliseTrackText(value: String): String =
+    value.lowercase()
+        .replace(Regex("""\\([^)]*\\)"""), " ")
+        .replace(Regex("""\\[[^]]*\\]"""), " ")
+        .replace(Regex("""[^a-z0-9]+"""), " ")
+        .trim()
+        .replace(Regex("""\\s+"""), " ")
 
 @Composable
 private fun EmptyState(title: String, detail: String) {
