@@ -1,0 +1,268 @@
+package com.crispy.offlinemusic
+
+import android.content.Context
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.json.JSONArray
+import org.json.JSONObject
+
+private data class Track(val uri: String, val title: String, val artist: String = "Unknown artist")
+
+class MainActivity : ComponentActivity() {
+    private var player: MediaPlayer? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { OfflineMusicScreen(this, ::playTrack, ::togglePlayback) }
+    }
+
+    private fun playTrack(uri: Uri, changed: (Boolean) -> Unit) {
+        runCatching {
+            player?.release()
+            player = MediaPlayer().apply {
+                setDataSource(this@MainActivity, uri)
+                setOnCompletionListener { changed(false) }
+                prepare()
+                start()
+            }
+            changed(true)
+        }.onFailure { changed(false) }
+    }
+
+    private fun togglePlayback(changed: (Boolean) -> Unit) {
+        runCatching {
+            if (player?.isPlaying == true) player?.pause() else player?.start()
+            changed(player?.isPlaying == true)
+        }.onFailure { changed(false) }
+    }
+
+    override fun onDestroy() {
+        player?.release()
+        player = null
+        super.onDestroy()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OfflineMusicScreen(
+    context: Context,
+    playTrack: (Uri, (Boolean) -> Unit) -> Unit,
+    togglePlayback: ((Boolean) -> Unit) -> Unit
+) {
+    val prefs = remember { context.getSharedPreferences("offline_music", Context.MODE_PRIVATE) }
+    val tracks = remember {
+        mutableStateListOf<Track>().apply {
+            val saved = runCatching { JSONArray(prefs.getString("tracks", "[]")) }.getOrNull()
+            if (saved != null) for (i in 0 until saved.length()) {
+                val item = saved.optJSONObject(i) ?: continue
+                add(Track(item.optString("uri"), item.optString("title"), item.optString("artist")))
+            }
+        }
+    }
+    val favourites = remember {
+        mutableStateListOf<String>().apply {
+            val saved = runCatching { JSONArray(prefs.getString("favourites", "[]")) }.getOrNull()
+            if (saved != null) for (i in 0 until saved.length()) add(saved.optString(i))
+        }
+    }
+    val playlists = remember { mutableStateMapOf<String, MutableList<String>>() }
+    var selectedTab by remember { mutableStateOf("Songs") }
+    var current by remember { mutableStateOf<Track?>(null) }
+    var playing by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+    var showCreate by remember { mutableStateOf(false) }
+    var playlistName by remember { mutableStateOf("") }
+    var shuffle by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+
+    fun saveTracks() {
+        val array = JSONArray()
+        tracks.forEach { array.put(JSONObject().put("uri", it.uri).put("title", it.title).put("artist", it.artist)) }
+        prefs.edit().putString("tracks", array.toString()).apply()
+    }
+    fun saveFavourites() {
+        val array = JSONArray()
+        favourites.forEach { array.put(it) }
+        prefs.edit().putString("favourites", array.toString()).apply()
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { uri ->
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            if (tracks.none { it.uri == uri.toString() }) {
+                var name = "Audio track"
+                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (cursor.moveToFirst() && column >= 0) name = cursor.getString(column) ?: name
+                }
+                tracks.add(Track(uri.toString(), name.substringBeforeLast('.')))
+            }
+        }
+        saveTracks()
+        if (uris.isNotEmpty()) message = "Added ${uris.size} file(s) to your library"
+    }
+
+    val visibleTracks = (if (selectedTab == "Favourites") tracks.filter { favourites.contains(it.uri) } else tracks)
+        .filter { it.title.contains(search, true) || it.artist.contains(search, true) }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = Color(0xFFB7F36B), background = Color(0xFF090B0E),
+        surface = Color(0xFF14181E), onBackground = Color(0xFFF4F6F8),
+        onSurface = Color(0xFFF4F6F8)
+    )) {
+        Scaffold(
+            containerColor = Color(0xFF090B0E),
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text("OFFLINE MUSIC", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, letterSpacing = androidx.compose.ui.unit.sp(2))
+                            Text("YOUR MUSIC. NO CONNECTION NEEDED.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9BA3AD))
+                        }
+                    },
+                    actions = { IconButton(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/*")) }) { Icon(Icons.Default.Add, "Import music", tint = Color(0xFFB7F36B)) } },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF090B0E))
+                )
+            },
+            bottomBar = {
+                Column {
+                    current?.let { track ->
+                        Row(Modifier.fillMaxWidth().background(Color(0xFF1B2229)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                                Text(track.artist, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                            }
+                            IconButton(onClick = { togglePlayback { playing = it } }) {
+                                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Color(0xFFB7F36B))
+                            }
+                        }
+                    }
+                    NavigationBar(containerColor = Color(0xFF101419)) {
+                        listOf("Songs", "Favourites", "Playlists").forEach { tab ->
+                            NavigationBarItem(
+                                selected = selectedTab == tab, onClick = { selectedTab = tab },
+                                icon = { Icon(if (tab == "Favourites") Icons.Default.Favorite else if (tab == "Playlists") Icons.Default.QueueMusic else Icons.Default.FolderOpen, tab) },
+                                label = { Text(tab) }
+                            )
+                        }
+                    }
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (selectedTab == "Songs") "Your library" else selectedTab, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text("${tracks.size} songs stored on this phone", color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (selectedTab == "Playlists") FilledTonalIconButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, "Create playlist") }
+                }
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search your music") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+                Spacer(Modifier.height(12.dp))
+                if (selectedTab == "Playlists") {
+                    if (playlists.isEmpty()) EmptyState("No playlists yet", "Create a playlist, then add songs from your library.")
+                    else playlists.keys.toList().forEach { name ->
+                        Card(Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { message = "Playlist: $name (${playlists[name]?.size ?: 0} songs)" }, colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFB7F36B)); Spacer(Modifier.width(12.dp))
+                                Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                Text("${playlists[name]?.size ?: 0}", color = Color.Gray)
+                            }
+                        }
+                    }
+                } else if (visibleTracks.isEmpty()) {
+                    EmptyState("Your music starts here", "Import MP3 files stored on your phone. Once imported, playback works without mobile data or Wi-Fi.")
+                    Button(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color.Black)) {
+                        Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("IMPORT MUSIC", fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${visibleTracks.size} TRACKS", color = Color.Gray, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { shuffle = !shuffle }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffle) Color(0xFFB7F36B) else Color.Gray); Text("Shuffle") }
+                    }
+                    LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
+                        items(visibleTracks, key = { it.uri }) { track ->
+                            Row(Modifier.fillMaxWidth().clickable { current = track; playTrack(Uri.parse(track.uri)) { playing = it } }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(46.dp).background(Color(0xFF202832), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFB7F36B)) }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                                    Text(track.artist, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                                }
+                                IconButton(onClick = { if (favourites.contains(track.uri)) favourites.remove(track.uri) else favourites.add(track.uri); saveFavourites() }) {
+                                    Icon(if (favourites.contains(track.uri)) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favourite", tint = if (favourites.contains(track.uri)) Color(0xFFB7F36B) else Color.Gray)
+                                }
+                            }
+                            HorizontalDivider(color = Color(0xFF222830))
+                        }
+                    }
+                }
+                if (message.isNotBlank()) Text(message, color = Color(0xFFB7F36B), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
+            }
+        }
+    }
+
+    if (showCreate) AlertDialog(
+        onDismissRequest = { showCreate = false },
+        title = { Text("New playlist") },
+        text = { OutlinedTextField(value = playlistName, onValueChange = { playlistName = it }, label = { Text("Playlist name") }, singleLine = true) },
+        confirmButton = {
+            TextButton(onClick = {
+                val name = playlistName.trim()
+                if (name.isNotEmpty()) {
+                    playlists[name] = mutableListOf()
+                    playlistName = ""
+                    showCreate = false
+                    message = "Playlist created. Adding tracks is the next improvement."
+                }
+            }) { Text("Create") }
+        },
+        dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun EmptyState(title: String, detail: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(76.dp).background(Color(0xFF172019), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFB7F36B), modifier = Modifier.size(34.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(detail, color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodyMedium)
+    }
+}
