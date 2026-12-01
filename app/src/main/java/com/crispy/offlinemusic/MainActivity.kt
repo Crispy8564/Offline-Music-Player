@@ -428,38 +428,71 @@ private fun OfflineMusicScreen(
 private fun importSpotifyPlaylists(context: Context, uri: Uri): List<Pair<String, List<String>>> {
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         ?: throw IllegalArgumentException("The selected file could not be opened.")
+    val displayName = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+        val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+        if (cursor.moveToFirst() && column >= 0) cursor.getString(column) else null
+    } ?: "Spotify playlist"
 
-    val jsonFiles = mutableListOf<Pair<String, String>>()
-    val zipEntries = runCatching {
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                if (!entry.isDirectory && entry.name.endsWith(".json", true)) {
-                    val content = zip.readBytes().toString(Charsets.UTF_8)
-                    jsonFiles.add(entry.name to content)
-                }
-                zip.closeEntry()
+    // Plain TXT exports (such as a playlist tracklist) need parsing as text, not JSON.
+    val isZip = bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
+    if (!isZip) {
+        val raw = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
+        val lines = raw.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
+        if (lines.isEmpty()) return emptyList()
+        var playlistName = displayName.substringBeforeLast('.', displayName).ifBlank { "Imported Spotify playlist" }
+        val songs = mutableListOf<String>()
+        for (original in lines) {
+            val line = original.replace(Regex("""^\d+[.)]\s*"""), "").trim()
+            if (line.isBlank()) continue
+            if (line.startsWith("playlist:", true)) {
+                playlistName = line.substringAfter(':').trim().ifBlank { playlistName }
+                continue
             }
+            if (line.startsWith("track name", true) || line.equals("tracks", true) ||
+                line.equals("songs", true) || line.equals("title", true)) continue
+            val byMatch = Regex("""^(.+?)\s+by\s+(.+)$""", RegexOption.IGNORE_CASE).matchEntire(line)
+            val splitMatch = Regex("""^(.+?)\s+(?:—|–|\||\t| - )\s*(.+)$""").matchEntire(line)
+            val title: String
+            val artist: String
+            when {
+                byMatch != null -> {
+                    title = byMatch.groupValues[1].trim()
+                    artist = byMatch.groupValues[2].trim()
+                }
+                splitMatch != null -> {
+                    title = splitMatch.groupValues[1].trim()
+                    artist = splitMatch.groupValues[2].trim()
+                }
+                else -> {
+                    title = line
+                    artist = "Unknown artist"
+                }
+            }
+            if (title.isNotBlank()) songs.add("$title — ${artist.ifBlank { "Unknown artist" }}")
         }
-    }.isSuccess
-
-    if (!zipEntries || jsonFiles.isEmpty()) {
-        jsonFiles.add("selected.json" to bytes.toString(Charsets.UTF_8))
+        return if (songs.isEmpty()) emptyList() else listOf(playlistName to songs.distinct())
     }
 
+    val jsonFiles = mutableListOf<Pair<String, String>>()
+    ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+        while (true) {
+            val entry = zip.nextEntry ?: break
+            if (!entry.isDirectory && entry.name.endsWith(".json", true)) {
+                jsonFiles.add(entry.name to zip.readBytes().toString(Charsets.UTF_8))
+            }
+            zip.closeEntry()
+        }
+    }
     val output = mutableListOf<Pair<String, List<String>>>()
     for ((fileName, raw) in jsonFiles) {
         val root = runCatching { JSONObject(raw) }.getOrNull() ?: continue
         val playlistsArray = root.optJSONArray("playlists")
             ?: if (fileName.contains("playlist", true)) JSONArray().put(root) else null
             ?: continue
-
         for (i in 0 until playlistsArray.length()) {
             val playlist = playlistsArray.optJSONObject(i) ?: continue
             val name = playlist.optString("name").takeIf { it.isNotBlank() } ?: "Imported playlist"
-            val items = playlist.optJSONArray("items")
-                ?: playlist.optJSONArray("tracks")
-                ?: JSONArray()
+            val items = playlist.optJSONArray("items") ?: playlist.optJSONArray("tracks") ?: JSONArray()
             val songs = mutableListOf<String>()
             for (j in 0 until items.length()) {
                 val item = items.optJSONObject(j) ?: continue
@@ -476,8 +509,7 @@ private fun importSpotifyPlaylists(context: Context, uri: Uri): List<Pair<String
                             if (a is JSONObject) a.optString("name").takeIf { it.isNotBlank() }
                             else a?.toString()?.takeIf { it.isNotBlank() }
                         }.joinToString(", ").takeIf { it.isNotBlank() }
-                    }
-                    ?: "Unknown artist"
+                    } ?: "Unknown artist"
                 songs.add("$title — $artist")
             }
             if (songs.isNotEmpty()) output.add(name to songs)
