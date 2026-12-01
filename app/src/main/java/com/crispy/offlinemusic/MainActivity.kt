@@ -246,14 +246,16 @@ private fun OfflineMusicScreen(
                     if (selectedTab == "Playlists") FilledTonalIconButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, "Create playlist") }
                 }
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = search, onValueChange = { search = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(if (selectedTab == "Discover") "Search free music" else "Find a track or artist") },
-                    leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = Color(0xFFB7F36B)) },
-                    singleLine = true, shape = RoundedCornerShape(18.dp)
-                )
-                Spacer(Modifier.height(10.dp))
+                if (!(selectedTab == "Discover" && onlineSearchOpen)) {
+                    OutlinedTextField(
+                        value = search, onValueChange = { search = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(if (selectedTab == "Discover") "Search free music" else "Find a track or artist") },
+                        leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = Color(0xFFB7F36B)) },
+                        singleLine = true, shape = RoundedCornerShape(18.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
                 if (selectedTab == "Discover") {
                     if (onlineSearchOpen) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
