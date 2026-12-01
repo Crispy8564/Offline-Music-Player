@@ -241,16 +241,14 @@ private fun OfflineMusicScreen(
                     if (selectedTab == "Playlists") FilledTonalIconButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, "Create playlist") }
                 }
                 Spacer(Modifier.height(10.dp))
-                {
-                    OutlinedTextField(
+                OutlinedTextField(
                         value = search, onValueChange = { search = it },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text(if (selectedTab == "Discover") "Search free music" else "Find a track or artist") },
                         leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = Color(0xFFB7F36B)) },
                         singleLine = true, shape = RoundedCornerShape(18.dp)
                     )
-                    Spacer(Modifier.height(10.dp))
-                }
+                Spacer(Modifier.height(10.dp))
                 if (selectedTab == "Discover") {
                     Text("MUSIC DISCOVERY", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     Text("Search by song title or artist. Results appear right here — no external website needed. Internet connection required.", color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
