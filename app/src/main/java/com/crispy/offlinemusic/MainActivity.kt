@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -147,7 +148,7 @@ private fun OfflineMusicScreen(
                 TopAppBar(
                     title = {
                         Column {
-                            Text("OFFLINE MUSIC", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, letterSpacing = androidx.compose.ui.unit.sp(2))
+                            Text("OFFLINE MUSIC", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                             Text("YOUR MUSIC. NO CONNECTION NEEDED.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9BA3AD))
                         }
                     },
