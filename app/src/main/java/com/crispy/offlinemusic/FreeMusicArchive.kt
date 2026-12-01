@@ -49,8 +49,9 @@ object FreeMusicArchive {
         // Search title and creator first. Internet Archive's licence field is not
         // consistently searchable with wildcard clauses, so validate the licence
         // against each item's metadata after retrieving the candidate results.
-        val luceneSafe = safeQuery.replace(Regex("""([+\\-!(){}\\[\\]^"~*?:\\\\/]|&&|\\|\\|)""")) { match -> "\\\\${match.value}" }
-        val q = "mediatype:audio AND (title:\\\"${luceneSafe}\\\" OR creator:\\\"${luceneSafe}\\\")"
+        val luceneSafe = safeQuery.replace(Regex("[^A-Za-z0-9 ]"), " ").trim().replace(Regex("\\s+"), " ")
+        if (luceneSafe.isBlank()) return@withContext emptyList()
+        val q = "mediatype:audio AND (title:\"${luceneSafe}\" OR creator:\"${luceneSafe}\")"
         val url = "https://archive.org/advancedsearch.php?q=" +
             URLEncoder.encode(q, "UTF-8") + "&fl[]=" + URLEncoder.encode("identifier", "UTF-8") +
             "&fl[]=" + URLEncoder.encode("title", "UTF-8") +
