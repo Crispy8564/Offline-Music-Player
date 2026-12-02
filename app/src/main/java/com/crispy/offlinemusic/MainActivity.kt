@@ -184,6 +184,32 @@ private fun OfflineMusicScreen(
         }
     }
 
+    val audioZipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                message = "Importing songs from ZIP…"
+                try {
+                    val importedTracks = importAudioZip(context, uri)
+                    var added = 0
+                    importedTracks.forEach { track ->
+                        val exists = tracks.any {
+                            normaliseTrackText(it.title) == normaliseTrackText(track.title) &&
+                                normaliseTrackText(it.artist) == normaliseTrackText(track.artist)
+                        }
+                        if (!exists) {
+                            tracks.add(track)
+                            added++
+                        }
+                    }
+                    saveTracks()
+                    message = "Imported $added song(s) from ZIP. Your playlist will now match the songs that are available."
+                } catch (e: Exception) {
+                    message = "ZIP import failed: ${e.message ?: "Choose a ZIP containing MP3 files."}"
+                }
+            }
+        }
+    }
+
     val visibleTracks = (if (selectedTab == "Favourites") tracks.filter { favourites.contains(it.uri) } else tracks)
         .filter { it.title.contains(search, true) || it.artist.contains(search, true) }
 
@@ -360,6 +386,14 @@ private fun OfflineMusicScreen(
                         OutlinedButton(onClick = { showCreate = true }) {
                             Icon(Icons.Default.Add, null); Text("NEW")
                         }
+                    }
+                    OutlinedButton(
+                        onClick = { audioZipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                    ) {
+                        Icon(Icons.Default.FolderOpen, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("IMPORT SONGS FROM ZIP")
                     }
                     Text(
                         "Spotify imports bring in playlist names and track details. To play a song offline, its audio file must also be on your phone — import your MP3s above and matching tracks become playable here.",
@@ -567,6 +601,54 @@ private fun OfflineMusicScreen(
     )
 }
 
+
+private suspend fun importAudioZip(context: Context, uri: Uri): List<Track> =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val imported = mutableListOf<Track>()
+        val resolver = context.contentResolver
+        resolver.openInputStream(uri)?.use { input ->
+            ZipInputStream(input).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (!entry.isDirectory && entry.name.endsWith(".mp3", true)) {
+                        val fileName = entry.name.substringAfterLast('/')
+                        val baseName = fileName.substringBeforeLast('.')
+                            .replace(Regex("(?i)\\s*\\(SPOTISAVER\\)\\s*$"), "")
+                            .trim()
+                        val artistTitle = Regex("^(.+?)\\s+-\\s+(.+)$").matchEntire(baseName)
+                        val artist = artistTitle?.groupValues?.get(1)?.trim().orEmpty().ifBlank { "Unknown artist" }
+                        val title = artistTitle?.groupValues?.get(2)?.trim().orEmpty().ifBlank { baseName }
+                        val values = android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.Audio.Media.DISPLAY_NAME, fileName)
+                            put(android.provider.MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
+                            put(android.provider.MediaStore.Audio.Media.RELATIVE_PATH, "Music/Offline Music")
+                            put(android.provider.MediaStore.Audio.Media.IS_PENDING, 1)
+                        }
+                        val collection = android.provider.MediaStore.Audio.Media.getContentUri(
+                            android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY
+                        )
+                        val destination = resolver.insert(collection, values)
+                            ?: error("Could not create audio file for $fileName")
+                        try {
+                            resolver.openOutputStream(destination, "w")?.use { output ->
+                                zip.copyTo(output)
+                            } ?: error("Could not save $fileName")
+                            resolver.update(destination, android.content.ContentValues().apply {
+                                put(android.provider.MediaStore.Audio.Media.IS_PENDING, 0)
+                            }, null, null)
+                            imported.add(Track(destination.toString(), title, artist))
+                        } catch (e: Throwable) {
+                            resolver.delete(destination, null, null)
+                            throw e
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            }
+        } ?: error("Could not open the selected ZIP file.")
+        if (imported.isEmpty()) error("No MP3 files were found inside that ZIP.")
+        imported
+    }
 
 private fun importSpotifyPlaylists(context: Context, uri: Uri): List<Pair<String, List<String>>> {
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
