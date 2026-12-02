@@ -12,6 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -349,6 +351,7 @@ private fun OfflineMusicScreen(
                         }
                     }
                 } else if (selectedTab == "Playlists") {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { spotifyImportPicker.launch(arrayOf("application/zip", "application/json", "text/*", "*/*")) }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text("IMPORT SPOTIFY")
@@ -428,6 +431,7 @@ private fun OfflineMusicScreen(
                                 }
                             }
                         }
+                    }
                     }
                 } else if (visibleTracks.isEmpty()) {
                     EmptyState("Your music starts here", "Import MP3 files stored on your phone. Once imported, playback works without mobile data or Wi-Fi.")
