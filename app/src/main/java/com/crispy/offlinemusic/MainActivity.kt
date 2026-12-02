@@ -176,7 +176,7 @@ private fun OfflineMusicScreen(
     var glassStrength by remember { mutableFloatStateOf(prefs.getFloat("glass_strength", 0.42f)) }
     var glowStrength by remember { mutableFloatStateOf(prefs.getFloat("glow_strength", 0.55f)) }
     val backdropTransition = rememberInfiniteTransition(label = "ambient background")
-    val backdropMotion by backdropTransition.animateFloat(initialValue = 0f, targetValue = 1f, animationSpec = infiniteRepeatable(animation = tween(durationMillis = 18000), repeatMode = RepeatMode.Restart), label = "background drift")
+    val backdropMotion by backdropTransition.animateFloat(initialValue = 0f, targetValue = 1f, animationSpec = infiniteRepeatable(animation = tween(durationMillis = 6500), repeatMode = RepeatMode.Restart), label = "background drift")
     var current by remember { mutableStateOf<Track?>(null) }
     var playing by remember { mutableStateOf(false) }
     var showFullPlayer by remember { mutableStateOf(false) }
@@ -333,48 +333,69 @@ private fun OfflineMusicScreen(
         ) { padding ->
             Column(Modifier.fillMaxSize().background(backdropBrush).drawBehind {
                 if (isChristmas) {
-                    // Snowy evergreen silhouettes at the horizon.
-                    for (i in 0..8) {
-                        val cx = size.width * (i / 8f) + if (i % 2 == 0) -18f else 12f
-                        val base = size.height * (0.78f + (i % 3) * 0.055f)
-                        val h = size.height * (0.22f + (i % 3) * 0.035f)
-                        val w = h * 0.48f
-                        val tree = Path().apply {
-                            moveTo(cx, base - h)
-                            lineTo(cx - w, base)
-                            lineTo(cx + w, base)
-                            close()
+                    // Distant snowy fir forest: each tree has a trunk and several distinct branch tiers.
+                    fun firTree(cx: Float, base: Float, height: Float, width: Float, shade: Color, snow: Color, alpha: Float) {
+                        drawRect(Color(0xFF263D52).copy(alpha = alpha), topLeft = Offset(cx - width * 0.055f, base - height * 0.12f), size = androidx.compose.ui.geometry.Size(width * 0.11f, height * 0.16f))
+                        for (tier in 0..3) {
+                            val top = base - height * (0.98f - tier * 0.205f)
+                            val half = width * (0.16f + tier * 0.105f)
+                            val bottom = top + height * 0.34f
+                            val branches = Path().apply {
+                                moveTo(cx, top)
+                                lineTo(cx - half * 0.38f, top + height * 0.17f)
+                                lineTo(cx - half * 0.78f, bottom - height * 0.035f)
+                                lineTo(cx - half, bottom)
+                                lineTo(cx - half * 0.30f, bottom - height * 0.035f)
+                                lineTo(cx, bottom + height * 0.015f)
+                                lineTo(cx + half * 0.30f, bottom - height * 0.035f)
+                                lineTo(cx + half, bottom)
+                                lineTo(cx + half * 0.78f, bottom - height * 0.035f)
+                                lineTo(cx + half * 0.38f, top + height * 0.17f)
+                                close()
+                            }
+                            drawPath(branches, shade.copy(alpha = alpha))
+                            // Snow rests along the upper edges of each branch tier.
+                            val snowLine = Path().apply {
+                                moveTo(cx - half * 0.88f, bottom - height * 0.015f)
+                                quadraticTo(cx - half * 0.48f, bottom - height * 0.10f, cx, bottom + height * 0.005f)
+                                quadraticTo(cx + half * 0.48f, bottom - height * 0.10f, cx + half * 0.88f, bottom - height * 0.015f)
+                            }
+                            drawPath(snowLine, snow.copy(alpha = alpha * 0.96f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = (height * 0.018f).coerceAtLeast(1.dp.toPx()), cap = androidx.compose.ui.graphics.StrokeCap.Round))
                         }
-                        drawPath(tree, Color(0xFF142B43).copy(alpha = 0.78f))
-                        val snowCap = Path().apply {
-                            moveTo(cx, base - h)
-                            lineTo(cx - w * 0.43f, base - h * 0.36f)
-                            lineTo(cx, base - h * 0.53f)
-                            lineTo(cx + w * 0.43f, base - h * 0.36f)
-                            close()
-                        }
-                        drawPath(snowCap, Color(0xFFEAF6FF).copy(alpha = 0.9f))
                     }
-                    // Individual flakes fall at different speeds and gently sway.
-                    repeat(110) { i ->
+                    // Layered trees create depth; foreground trees are larger and darker.
+                    for (i in 0..13) {
+                        val x = size.width * (i / 13f) + if (i % 2 == 0) -12.dp.toPx() else 8.dp.toPx()
+                        val h = size.height * (0.22f + (i % 4) * 0.035f)
+                        val y = size.height * (0.84f + (i % 3) * 0.035f)
+                        firTree(x, y, h, h * 0.62f, Color(0xFF41627F), Color(0xFFEAF5FF), 0.62f)
+                    }
+                    for (i in 0..8) {
+                        val x = size.width * (i / 8f) + if (i % 2 == 0) 4.dp.toPx() else -10.dp.toPx()
+                        val h = size.height * (0.35f + (i % 3) * 0.055f)
+                        val y = size.height * (0.98f + (i % 2) * 0.015f)
+                        firTree(x, y, h, h * 0.62f, Color(0xFF102B46), Color(0xFFF7FCFF), 0.96f)
+                    }
+                    // Snowflakes travel from above the screen to below it every few seconds.
+                    repeat(150) { i ->
                         val x = ((i * 0.6180339f) % 1f) * size.width
-                        val speed = 0.20f + (i % 8) * 0.055f
+                        val speed = 0.72f + (i % 9) * 0.16f
                         val y = ((i * 0.173f + backdropMotion * speed) % 1f) * size.height
-                        val sway = sin((backdropMotion * 6.28318f + i * 0.7f).toDouble()).toFloat() * (2.dp.toPx() + (i % 4) * 1.3.dp.toPx())
-                        val radius = (1.3f + (i % 4) * 0.7f).dp.toPx()
+                        val sway = sin((backdropMotion * 6.28318f * 2f + i * 0.73f).toDouble()).toFloat() * (3.dp.toPx() + (i % 5) * 1.7.dp.toPx())
+                        val radius = (1.1f + (i % 5) * 0.62f).dp.toPx()
                         val centre = Offset(x + sway, y)
-                        val alpha = 0.55f + (i % 4) * 0.1f
+                        val alpha = 0.62f + (i % 4) * 0.09f
                         drawCircle(Color.White.copy(alpha = alpha), radius, centre)
-                        if (i % 3 == 0) {
+                        if (i % 4 == 0) {
                             for (arm in 0..2) {
                                 val angle = arm * 1.0472f
-                                val dx = kotlin.math.cos(angle.toDouble()).toFloat() * radius * 2.2f
-                                val dy = kotlin.math.sin(angle.toDouble()).toFloat() * radius * 2.2f
-                                drawLine(Color(0xFFF7FCFF).copy(alpha = alpha), Offset(centre.x - dx, centre.y - dy), Offset(centre.x + dx, centre.y + dy), strokeWidth = 0.8.dp.toPx())
+                                val dx = kotlin.math.cos(angle.toDouble()).toFloat() * radius * 2.3f
+                                val dy = kotlin.math.sin(angle.toDouble()).toFloat() * radius * 2.3f
+                                drawLine(Color.White.copy(alpha = alpha), Offset(centre.x - dx, centre.y - dy), Offset(centre.x + dx, centre.y + dy), strokeWidth = 0.9.dp.toPx())
                             }
                         }
                     }
-                    drawRect(Brush.verticalGradient(listOf(Color(0x223C5875), Color.Transparent, Color(0xAA071629))))
+                    drawRect(Brush.verticalGradient(listOf(Color(0x223C5875), Color.Transparent, Color(0xCC071629))))
                 } else {
                     repeat(24) { i ->
                         val x = ((i * 0.6180339f) % 1f) * size.width
