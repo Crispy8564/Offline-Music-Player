@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.launch
@@ -159,6 +161,8 @@ private fun OfflineMusicScreen(
     var selectedTab by remember { mutableStateOf("Songs") }
     var current by remember { mutableStateOf<Track?>(null) }
     var playing by remember { mutableStateOf(false) }
+    var showFullPlayer by remember { mutableStateOf(false) }
+    var playerRepeat by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var showCreate by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
@@ -278,7 +282,7 @@ private fun OfflineMusicScreen(
             bottomBar = {
                 Column {
                     current?.let { track ->
-                        Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xDD34425F), Color(0xDD1B263C))), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xDD34425F), Color(0xDD1B263C))), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).clickable { showFullPlayer = true }.padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                                 Text(track.artist, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
@@ -668,6 +672,63 @@ private fun OfflineMusicScreen(
                     }
                 }
                 if (message.isNotBlank()) Text(message, color = Color(0xFFEAF1FF), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
+            }
+        }
+    }
+
+    if (showFullPlayer && current != null) {
+        Dialog(onDismissRequest = { showFullPlayer = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val track = current!!
+            Column(
+                Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF101B31), Color(0xFF080D19), Color(0xFF25213D)))).padding(horizontal = 26.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showFullPlayer = false }) { Text("⌄", color = Color.White, style = MaterialTheme.typography.headlineLarge) }
+                    Spacer(Modifier.weight(1f))
+                    Text("NOW PLAYING", color = Color(0xFFDCE7FA), style = MaterialTheme.typography.labelMedium, letterSpacing = 2.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("⋮", color = Color.White, style = MaterialTheme.typography.headlineLarge)
+                }
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp).background(Brush.linearGradient(listOf(Color(0xFF263B5D), Color(0xFF6A638B), Color(0xFF111D33))), RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().padding(3.dp).background(Brush.radialGradient(listOf(Color(0xFF7C91B7), Color(0xFF273A5B), Color(0xFF10182A))), RoundedCornerShape(30.dp)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFEAF1FF), modifier = Modifier.size(112.dp))
+                    }
+                }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(track.title, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                    Text(track.artist, color = Color(0xFFBCC9DF), style = MaterialTheme.typography.titleMedium)
+                }
+                Column(Modifier.fillMaxWidth()) {
+                    Slider(value = 0f, onValueChange = {}, enabled = false, colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color(0xFF64718B)))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(" ", color = Color(0xFFBFCDE5))
+                        Text(" ", color = Color(0xFFBFCDE5))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { playerRepeat = !playerRepeat; setQueueRepeat(playerRepeat) }) {
+                        Icon(Icons.Default.QueueMusic, "Repeat playlist", tint = if (playerRepeat) Color.White else Color(0xFF9EABC1), modifier = Modifier.size(25.dp))
+                    }
+                    IconButton(onClick = { skipQueue(-1) }) { Icon(Icons.Default.PlayArrow, "Previous", tint = Color.White, modifier = Modifier.size(32.dp)) }
+                    FilledIconButton(onClick = { togglePlayback { playing = it } }, modifier = Modifier.size(76.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFDFE8FA), contentColor = Color(0xFF10182A))) {
+                        Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", modifier = Modifier.size(38.dp))
+                    }
+                    IconButton(onClick = { skipQueue(1) }) { Icon(Icons.Default.PlayArrow, "Next", tint = Color.White, modifier = Modifier.size(32.dp)) }
+                    IconButton(onClick = { message = "Shuffle is available from your library or playlist controls." }) { Icon(Icons.Default.Shuffle, "Shuffle", tint = Color(0xFF9EABC1), modifier = Modifier.size(25.dp)) }
+                }
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0x66404D68))) {
+                    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.QueueMusic, null, tint = Color.White)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Playing from your library", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("Playback continues while you browse", color = Color(0xFFBCC9DF), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
             }
         }
     }
