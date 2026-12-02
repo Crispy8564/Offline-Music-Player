@@ -9,6 +9,8 @@ import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.VideoView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
@@ -170,6 +172,7 @@ private fun OfflineMusicScreen(
         }
     }
     var selectedTab by remember { mutableStateOf("Songs") }
+    var backgroundVideoUri by remember { mutableStateOf(prefs.getString("background_video_uri", null)) }
     var selectedTheme by remember { mutableStateOf(prefs.getString("app_theme", "Midnight Glass") ?: "Midnight Glass") }
     var selectedBackdrop by remember { mutableStateOf(prefs.getString("app_backdrop", "Aurora") ?: "Aurora") }
     var selectedAccentName by remember { mutableStateOf(prefs.getString("app_accent", "Ice Blue") ?: "Ice Blue") }
@@ -223,6 +226,17 @@ private fun OfflineMusicScreen(
         }
         saveTracks()
         if (uris.isNotEmpty()) message = "Added ${uris.size} file(s) to your library"
+    }
+
+    val videoBackgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                backgroundVideoUri = uri.toString()
+                prefs.edit().putString("background_video_uri", uri.toString()).apply()
+                message = "Video background saved. It will loop silently behind the player."
+            }.onFailure { message = "Couldn't save that video. Please choose another file." }
+        }
     }
 
     val spotifyImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -331,8 +345,27 @@ private fun OfflineMusicScreen(
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().background(backdropBrush).drawBehind {
-                if (isChristmas) {
+            Box(Modifier.fillMaxSize()) {
+                if (!backgroundVideoUri.isNullOrBlank()) {
+                    AndroidView(
+                        factory = { VideoView(it) },
+                        update = { view ->
+                            val uri = backgroundVideoUri
+                            if (!uri.isNullOrBlank() && view.tag != uri) {
+                                view.tag = uri
+                                view.setVideoURI(Uri.parse(uri))
+                                view.setOnPreparedListener { media ->
+                                    media.isLooping = true
+                                    media.setVolume(0f, 0f)
+                                    view.start()
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Column(Modifier.fillMaxSize().background(if (backgroundVideoUri.isNullOrBlank()) backdropBrush else Color.Transparent).drawBehind {
+                if (backgroundVideoUri.isNullOrBlank() && isChristmas) {
                     // Distant snowy fir forest: each tree has a trunk and several distinct branch tiers.
                     fun firTree(cx: Float, base: Float, height: Float, width: Float, shade: Color, snow: Color, alpha: Float) {
                         drawRect(Color(0xFF263D52).copy(alpha = alpha), topLeft = Offset(cx - width * 0.055f, base - height * 0.12f), size = androidx.compose.ui.geometry.Size(width * 0.11f, height * 0.16f))
@@ -396,7 +429,7 @@ private fun OfflineMusicScreen(
                         }
                     }
                     drawRect(Brush.verticalGradient(listOf(Color(0x223C5875), Color.Transparent, Color(0xCC071629))))
-                } else {
+                } else if (backgroundVideoUri.isNullOrBlank()) {
                     repeat(24) { i ->
                         val x = ((i * 0.6180339f) % 1f) * size.width
                         val y = (((i * 0.137f) + backdropMotion * 0.12f) % 1f) * size.height
@@ -404,7 +437,9 @@ private fun OfflineMusicScreen(
                         drawCircle(color = themeAccent.copy(alpha = 0.035f + pulse * 0.055f), radius = 2.dp.toPx() + pulse * 2.dp.toPx(), center = Offset(x, y))
                     }
                 }
-                drawCircle(color = glowTint, radius = size.minDimension * 0.62f, center = Offset(size.width * (0.25f + backdropMotion * 0.18f), size.height * 0.18f))
+                if (backgroundVideoUri.isNullOrBlank()) {
+                    drawCircle(color = glowTint, radius = size.minDimension * 0.62f, center = Offset(size.width * (0.25f + backdropMotion * 0.18f), size.height * 0.18f))
+                }
             }.padding(padding).padding(horizontal = 18.dp)) {
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -516,6 +551,19 @@ private fun OfflineMusicScreen(
                                     if (chosen) Text("✓", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                                 }
                             }
+                        }
+                        Text("VIDEO WALLPAPER", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 14.dp))
+                        Text("Use a video saved on your phone as a silent, continuously looping background. MP4 is recommended.", color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { videoBackgroundPicker.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text(if (backgroundVideoUri.isNullOrBlank()) "CHOOSE VIDEO BACKGROUND" else "CHANGE VIDEO BACKGROUND")
+                        }
+                        if (!backgroundVideoUri.isNullOrBlank()) {
+                            Text("A video wallpaper is selected", color = Color(0xFFEAF1FF), style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(onClick = {
+                                backgroundVideoUri = null
+                                prefs.edit().remove("background_video_uri").apply()
+                                message = "Video background removed."
+                            }, modifier = Modifier.fillMaxWidth()) { Text("REMOVE VIDEO · USE ANIMATED THEME") }
                         }
                         Text("ATMOSPHERE", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 14.dp))
                         Text("Choose a background mood", color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall)
@@ -910,6 +958,7 @@ private fun OfflineMusicScreen(
             }
         }
     }
+            }
 
     addSongsToPlaylist?.let { targetPlaylist ->
         val availableTracks = tracks.toList()
