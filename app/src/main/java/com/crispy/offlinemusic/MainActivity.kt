@@ -166,6 +166,10 @@ private fun OfflineMusicScreen(
     }
     var selectedTab by remember { mutableStateOf("Songs") }
     var selectedTheme by remember { mutableStateOf(prefs.getString("app_theme", "Midnight Glass") ?: "Midnight Glass") }
+    var selectedBackdrop by remember { mutableStateOf(prefs.getString("app_backdrop", "Aurora") ?: "Aurora") }
+    var selectedAccentName by remember { mutableStateOf(prefs.getString("app_accent", "Ice Blue") ?: "Ice Blue") }
+    var glassStrength by remember { mutableFloatStateOf(prefs.getFloat("glass_strength", 0.42f)) }
+    var glowStrength by remember { mutableFloatStateOf(prefs.getFloat("glow_strength", 0.55f)) }
     var current by remember { mutableStateOf<Track?>(null) }
     var playing by remember { mutableStateOf(false) }
     var showFullPlayer by remember { mutableStateOf(false) }
@@ -267,7 +271,12 @@ private fun OfflineMusicScreen(
     val visibleTracks = tracks.filter { it.title.contains(search, true) || it.artist.contains(search, true) }
     val themeBackground = when (selectedTheme) { "Mono Glass" -> Color(0xFF080808); "Arctic Glass" -> Color(0xFF101820); "Aurora Glass" -> Color(0xFF101426); else -> Color(0xFF090D17) }
     val themeSurface = when (selectedTheme) { "Mono Glass" -> Color(0xFF202020); "Arctic Glass" -> Color(0xFF1D2A34); "Aurora Glass" -> Color(0xFF20213A); else -> Color(0xFF171F30) }
-    val themeAccent = when (selectedTheme) { "Mono Glass" -> Color(0xFFF2F2F2); "Arctic Glass" -> Color(0xFFBDEBFF); "Aurora Glass" -> Color(0xFFC6B7FF); else -> Color(0xFFDDE7FF) }
+    val accentChoices = listOf("Ice Blue" to Color(0xFFBFD8FF), "Violet" to Color(0xFFC7A8FF), "Rose" to Color(0xFFFFB7D5), "Mint" to Color(0xFF9FE8D1), "Amber" to Color(0xFFFFD39A), "White" to Color(0xFFF4F6FF))
+    val themeAccent = accentChoices.firstOrNull { it.first == selectedAccentName }?.second ?: Color(0xFFDDE7FF)
+    val backdropColors = when (selectedBackdrop) { "Nebula" -> listOf(Color(0xFF080A18), Color(0xFF252044), Color(0xFF101A32)); "Deep Space" -> listOf(Color(0xFF03060D), Color(0xFF142238), Color(0xFF080F1E)); "Rose Haze" -> listOf(Color(0xFF100B18), Color(0xFF382238), Color(0xFF20182C)); "Emerald Night" -> listOf(Color(0xFF06120F), Color(0xFF183B37), Color(0xFF101D2B)); else -> listOf(Color(0xFF070B17), Color(0xFF27375A), Color(0xFF29234B)) }
+    val backdropBrush = Brush.linearGradient(backdropColors)
+    val glassPanel = Color(0xFFB9C9E8).copy(alpha = glassStrength)
+    val glowTint = themeAccent.copy(alpha = glowStrength * 0.22f)
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = themeAccent, background = themeBackground,
@@ -313,7 +322,7 @@ private fun OfflineMusicScreen(
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(themeBackground, themeSurface, themeBackground))).padding(padding).padding(horizontal = 18.dp)) {
+            Column(Modifier.fillMaxSize().background(backdropBrush).padding(padding).padding(horizontal = 18.dp)) {
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (selectedTab == "Songs") "LIBRARY" else selectedTab.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
@@ -355,7 +364,7 @@ private fun OfflineMusicScreen(
                             Card(
                                 Modifier.fillMaxWidth().padding(vertical = 9.dp),
                                 shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xAA283149))
+                                colors = CardDefaults.cardColors(containerColor = glassPanel)
                             ) {
                                 Column(Modifier.padding(14.dp)) {
                                     Text(result.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -402,7 +411,7 @@ private fun OfflineMusicScreen(
                                 prefs.edit().putString("app_theme", option.first).apply()
                                 message = "${option.first} theme applied."
                             }, shape = RoundedCornerShape(24.dp),
-                                colors = CardDefaults.cardColors(containerColor = if (chosen) themeSurface.copy(alpha = 0.96f) else Color(0x66404D68)),
+                                colors = CardDefaults.cardColors(containerColor = if (chosen) themeSurface.copy(alpha = 0.96f) else glassPanel),
                                 border = androidx.compose.foundation.BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) themeAccent else Color(0x667D8CA8))) {
                                 Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -417,6 +426,35 @@ private fun OfflineMusicScreen(
                                 }
                             }
                         }
+                        Text("ATMOSPHERE", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 14.dp))
+                        Text("Choose a background mood", color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall)
+                        listOf("Aurora", "Nebula", "Deep Space", "Rose Haze", "Emerald Night").forEach { mood ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (selectedBackdrop == mood) glassPanel else Color(0x332C3850)).clickable {
+                                selectedBackdrop = mood
+                                prefs.edit().putString("app_backdrop", mood).apply()
+                            }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(mood, color = Color.White, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                if (selectedBackdrop == mood) Text("✓", color = themeAccent, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Text("ACCENT COLOUR", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            accentChoices.forEach { choice ->
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
+                                    selectedAccentName = choice.first
+                                    prefs.edit().putString("app_accent", choice.first).apply()
+                                }) {
+                                    Box(Modifier.size(32.dp).background(choice.second, CircleShape), contentAlignment = Alignment.Center) {
+                                        if (selectedAccentName == choice.first) Text("✓", color = Color(0xFF111827), fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(choice.first, color = Color(0xFFB9C3D8), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                        Text("GLASS OPACITY", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                        Slider(value = glassStrength, onValueChange = { glassStrength = it; prefs.edit().putFloat("glass_strength", it).apply() }, valueRange = 0.18f..0.72f)
+                        Text("AMBIENT GLOW", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                        Slider(value = glowStrength, onValueChange = { glowStrength = it; prefs.edit().putFloat("glow_strength", it).apply() }, valueRange = 0.05f..1f)
                         Text("LIBRARY & IMPORT", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 12.dp))
                         OutlinedButton(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("IMPORT MUSIC")
