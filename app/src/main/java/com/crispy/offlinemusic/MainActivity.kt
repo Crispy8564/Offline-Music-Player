@@ -322,7 +322,7 @@ private fun OfflineMusicScreen(
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().background(backdropBrush).padding(padding).padding(horizontal = 18.dp)) {
+            Column(Modifier.fillMaxSize().background(backdropBrush).background(Brush.radialGradient(listOf(glowTint, Color.Transparent), radius = 1100f)).padding(padding).padding(horizontal = 18.dp)) {
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (selectedTab == "Songs") "LIBRARY" else selectedTab.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
