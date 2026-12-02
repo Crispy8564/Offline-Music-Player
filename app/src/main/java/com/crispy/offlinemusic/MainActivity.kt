@@ -318,10 +318,11 @@ private fun OfflineMusicScreen(
                             }
                         }
                     }
-                    NavigationBar(containerColor = Color(0xEE111A2B)) {
+                    NavigationBar(containerColor = if (isChristmas) Color(0xDDDAEAF6) else Color(0xEE111A2B)) {
                         listOf("Songs", "Playlists", "Discover", "Settings").forEach { tab ->
                             NavigationBarItem(
                                 selected = selectedTab == tab, onClick = { selectedTab = tab },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = if (isChristmas) Color(0xFF18324B) else themeAccent, selectedTextColor = if (isChristmas) Color(0xFF18324B) else themeAccent, indicatorColor = if (isChristmas) Color(0xCCF7FCFF) else Color(0x334B5D7A), unselectedIconColor = if (isChristmas) Color(0xFFEAF6FF) else Color(0xFFB9C3D8), unselectedTextColor = if (isChristmas) Color(0xFFEAF6FF) else Color(0xFFB9C3D8)),
                                 icon = { Icon(when (tab) { "Playlists" -> Icons.Default.QueueMusic; "Settings" -> Icons.Default.Settings; "Discover" -> Icons.Default.FolderOpen; else -> Icons.Default.PlayArrow }, tab) },
                                 label = { Text(tab) }
                             )
@@ -470,6 +471,13 @@ private fun OfflineMusicScreen(
                             val chosen = selectedTheme == option.first
                             Card(Modifier.fillMaxWidth().clickable {
                                 selectedTheme = option.first
+                                if (option.first == "White Christmas") {
+                                    selectedBackdrop = "Christmas"
+                                    selectedAccentName = "White"
+                                    glassStrength = 0.48f
+                                    glowStrength = 0.72f
+                                    prefs.edit().putString("app_backdrop", "Christmas").putString("app_accent", "White").putFloat("glass_strength", 0.48f).putFloat("glow_strength", 0.72f).apply()
+                                }
                                 prefs.edit().putString("app_theme", option.first).apply()
                                 message = "${option.first} theme applied."
                             }, shape = RoundedCornerShape(24.dp),
