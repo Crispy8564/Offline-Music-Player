@@ -43,14 +43,18 @@ import kotlinx.coroutines.launch
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 
-private data class Track(val uri: String, val title: String, val artist: String = "Unknown artist")
+private data class Track(val uri: String, val title: String, val artist: String = "Unknown artist", val batchId: Long = 0L)
 
 class MainActivity : ComponentActivity() {
     private var player: MediaPlayer? = null
+    private var queue: List<Uri> = emptyList()
+    private var queueIndex = 0
+    private var repeatQueue = false
+    private var queueChanged: ((Boolean) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { OfflineMusicScreen(this, ::playTrack, ::togglePlayback) }
+        setContent { OfflineMusicScreen(this, ::playTrack, ::togglePlayback, ::startQueue, ::skipQueue, ::setQueueRepeat) }
     }
 
     private fun playTrack(uri: Uri, changed: (Boolean) -> Unit) {
@@ -64,6 +68,39 @@ class MainActivity : ComponentActivity() {
             }
             changed(true)
         }.onFailure { changed(false) }
+    }
+
+    private fun startQueue(items: List<Uri>, shuffled: Boolean, repeat: Boolean, changed: (Boolean) -> Unit) {
+        queue = if (shuffled) items.shuffled() else items
+        queueIndex = 0
+        repeatQueue = repeat
+        queueChanged = changed
+        playQueueItem()
+    }
+
+    private fun setQueueRepeat(enabled: Boolean) { repeatQueue = enabled }
+
+    private fun skipQueue(direction: Int) {
+        if (queue.isEmpty()) return
+        val next = queueIndex + direction
+        if (next !in queue.indices) {
+            if (!repeatQueue) { player?.pause(); queueChanged?.invoke(false); return }
+            queueIndex = if (next < 0) queue.lastIndex else 0
+        } else queueIndex = next
+        playQueueItem()
+    }
+
+    private fun playQueueItem() {
+        val uri = queue.getOrNull(queueIndex) ?: return
+        runCatching {
+            player?.release()
+            player = MediaPlayer().apply {
+                setDataSource(this@MainActivity, uri)
+                setOnCompletionListener { skipQueue(1) }
+                prepare(); start()
+            }
+            queueChanged?.invoke(true)
+        }.onFailure { queueChanged?.invoke(false) }
     }
 
     private fun togglePlayback(changed: (Boolean) -> Unit) {
@@ -93,7 +130,7 @@ private fun OfflineMusicScreen(
             val saved = runCatching { JSONArray(prefs.getString("tracks", "[]")) }.getOrNull()
             if (saved != null) for (i in 0 until saved.length()) {
                 val item = saved.optJSONObject(i) ?: continue
-                add(Track(item.optString("uri"), item.optString("title"), item.optString("artist")))
+                add(Track(item.optString("uri"), item.optString("title"), item.optString("artist"), item.optLong("batchId", 0L)))
             }
         }
     }
@@ -132,7 +169,7 @@ private fun OfflineMusicScreen(
 
     fun saveTracks() {
         val array = JSONArray()
-        tracks.forEach { array.put(JSONObject().put("uri", it.uri).put("title", it.title).put("artist", it.artist)) }
+        tracks.forEach { array.put(JSONObject().put("uri", it.uri).put("title", it.title).put("artist", it.artist).put("batchId", it.batchId)) }
         prefs.edit().putString("tracks", array.toString()).apply()
     }
     fun saveFavourites() {
@@ -155,7 +192,7 @@ private fun OfflineMusicScreen(
                     val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     if (cursor.moveToFirst() && column >= 0) name = cursor.getString(column) ?: name
                 }
-                tracks.add(Track(uri.toString(), name.substringBeforeLast('.')))
+                tracks.add(Track(uri.toString(), name.substringBeforeLast('.'), batchId = batchId))
             }
         }
         saveTracks()
@@ -259,7 +296,7 @@ private fun OfflineMusicScreen(
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(10.dp))
                 Box(
                     Modifier.fillMaxWidth()
@@ -402,6 +439,7 @@ private fun OfflineMusicScreen(
                         color = Color(0xFF9BA3AD), style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
+                    val playlistRepeat = remember { mutableStateOf(false) }
                     if (playlists.isEmpty()) EmptyState("No playlists yet", "Import a Spotify playlist or create one.")
                     else playlists.keys.toList().forEach { name ->
                         val songs = playlists[name].orEmpty()
@@ -424,6 +462,30 @@ private fun OfflineMusicScreen(
                                         Text("$playableCount of ${songs.size} ready to play", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelSmall)
                                     }
                                     Text("${songs.size}", color = Color.Gray)
+                                }
+                                val playableTracks = songs.mapNotNull { song ->
+                                    val title = song.substringBefore(" — ").trim()
+                                    val artist = song.substringAfter(" — ", "").trim()
+                                    tracks.firstOrNull { local ->
+                                        normaliseTrackText(local.title) == normaliseTrackText(title) &&
+                                            (artist.isBlank() || artist.equals("Unknown artist", true) ||
+                                             normaliseTrackText(local.artist) == normaliseTrackText(artist))
+                                    }
+                                }.distinctBy { it.uri }
+                                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { if (playableTracks.isNotEmpty()) { current = playableTracks.first(); startQueue(playableTracks.map { Uri.parse(it.uri) }, false, playlistRepeat.value) { playing = it } } },
+                                        enabled = playableTracks.isNotEmpty(), modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color.Black)) {
+                                        Icon(Icons.Default.PlayArrow, null); Text("PLAY ALL")
+                                    }
+                                    OutlinedButton(onClick = { if (playableTracks.isNotEmpty()) { current = playableTracks.first(); startQueue(playableTracks.map { Uri.parse(it.uri) }, true, playlistRepeat.value) { playing = it } } },
+                                        enabled = playableTracks.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                                        Icon(Icons.Default.Shuffle, null); Text("SHUFFLE")
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Repeat playlist", modifier = Modifier.weight(1f), color = Color.Gray)
+                                    Switch(checked = playlistRepeat.value, onCheckedChange = { playlistRepeat.value = it; setQueueRepeat(it) })
                                 }
                                 val missingCount = songs.size - playableCount
                                 OutlinedButton(
@@ -574,7 +636,7 @@ private fun OfflineMusicScreen(
                     }
                     LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
                         items(visibleTracks, key = { it.uri }) { track ->
-                            Row(Modifier.fillMaxWidth().clickable { current = track; playTrack(Uri.parse(track.uri)) { playing = it } }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().clickable { current = track; playTrack(Uri.parse(track.uri)) { playing = it } }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Color(0xFF314A3B), Color(0xFF263044))), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFB7F36B), modifier = Modifier.size(25.dp)) }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
