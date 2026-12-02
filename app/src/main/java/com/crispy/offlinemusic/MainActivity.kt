@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
@@ -330,16 +331,56 @@ private fun OfflineMusicScreen(
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().background(backdropBrush).drawBehind {
-                val christmas = selectedBackdrop == "Christmas" || selectedTheme == "White Christmas"
-                val count = if (christmas) 48 else 24
-                repeat(count) { i ->
-                    val seed = i * 0.6180339f
-                    val x = ((seed * 1.73f) % 1f) * size.width
-                    val drift = if (christmas) backdropMotion * 0.42f else backdropMotion * 0.12f
-                    val y = (((i * 0.137f) + drift) % 1f) * size.height
-                    val pulse = (0.5f + 0.5f * sin((backdropMotion * 6.28318f + i).toDouble()).toFloat())
-                    val tint = if (christmas) when (i % 5) { 0 -> Color(0xFFFFE6B0); 1 -> Color(0xFFE7F5EC); 2 -> Color(0xFFB83D4B); else -> Color(0xFF4D9A72) } else themeAccent
-                    drawCircle(color = tint.copy(alpha = if (christmas) 0.16f + pulse * 0.18f else 0.035f + pulse * 0.055f), radius = if (christmas) 1.8.dp.toPx() + (i % 3) * 0.7.dp.toPx() else 2.dp.toPx() + pulse * 2.dp.toPx(), center = Offset(x, y))
+                if (isChristmas) {
+                    // Snowy evergreen silhouettes at the horizon.
+                    for (i in 0..8) {
+                        val cx = size.width * (i / 8f) + if (i % 2 == 0) -18f else 12f
+                        val base = size.height * (0.78f + (i % 3) * 0.055f)
+                        val h = size.height * (0.22f + (i % 3) * 0.035f)
+                        val w = h * 0.48f
+                        val tree = Path().apply {
+                            moveTo(cx, base - h)
+                            lineTo(cx - w, base)
+                            lineTo(cx + w, base)
+                            close()
+                        }
+                        drawPath(tree, Color(0xFF142B43).copy(alpha = 0.78f))
+                        val snowCap = Path().apply {
+                            moveTo(cx, base - h)
+                            lineTo(cx - w * 0.43f, base - h * 0.36f)
+                            lineTo(cx, base - h * 0.53f)
+                            lineTo(cx + w * 0.43f, base - h * 0.36f)
+                            close()
+                        }
+                        drawPath(snowCap, Color(0xFFEAF6FF).copy(alpha = 0.9f))
+                    }
+                    // Individual flakes fall at different speeds and gently sway.
+                    repeat(110) { i ->
+                        val x = ((i * 0.6180339f) % 1f) * size.width
+                        val speed = 0.20f + (i % 8) * 0.055f
+                        val y = ((i * 0.173f + backdropMotion * speed) % 1f) * size.height
+                        val sway = sin((backdropMotion * 6.28318f + i * 0.7f).toDouble()).toFloat() * (2.dp.toPx() + (i % 4) * 1.3.dp.toPx())
+                        val radius = (1.3f + (i % 4) * 0.7f).dp.toPx()
+                        val centre = Offset(x + sway, y)
+                        val alpha = 0.55f + (i % 4) * 0.1f
+                        drawCircle(Color.White.copy(alpha = alpha), radius, centre)
+                        if (i % 3 == 0) {
+                            for (arm in 0..2) {
+                                val angle = arm * 1.0472f
+                                val dx = kotlin.math.cos(angle.toDouble()).toFloat() * radius * 2.2f
+                                val dy = kotlin.math.sin(angle.toDouble()).toFloat() * radius * 2.2f
+                                drawLine(Color(0xFFF7FCFF).copy(alpha = alpha), Offset(centre.x - dx, centre.y - dy), Offset(centre.x + dx, centre.y + dy), strokeWidth = 0.8.dp.toPx())
+                            }
+                        }
+                    }
+                    drawRect(Brush.verticalGradient(listOf(Color(0x223C5875), Color.Transparent, Color(0xAA071629))))
+                } else {
+                    repeat(24) { i ->
+                        val x = ((i * 0.6180339f) % 1f) * size.width
+                        val y = (((i * 0.137f) + backdropMotion * 0.12f) % 1f) * size.height
+                        val pulse = 0.5f + 0.5f * sin((backdropMotion * 6.28318f + i).toDouble()).toFloat()
+                        drawCircle(color = themeAccent.copy(alpha = 0.035f + pulse * 0.055f), radius = 2.dp.toPx() + pulse * 2.dp.toPx(), center = Offset(x, y))
+                    }
                 }
                 drawCircle(color = glowTint, radius = size.minDimension * 0.62f, center = Offset(size.width * (0.25f + backdropMotion * 0.18f), size.height * 0.18f))
             }.padding(padding).padding(horizontal = 18.dp)) {
