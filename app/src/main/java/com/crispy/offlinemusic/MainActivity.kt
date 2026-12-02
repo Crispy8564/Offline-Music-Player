@@ -278,7 +278,7 @@ private fun OfflineMusicScreen(
             bottomBar = {
                 Column {
                     current?.let { track ->
-                        Row(Modifier.fillMaxWidth().background(Color(0xCC222C40)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xDD34425F), Color(0xDD1B263C))), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                                 Text(track.artist, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
@@ -288,7 +288,7 @@ private fun OfflineMusicScreen(
                             }
                         }
                     }
-                    NavigationBar(containerColor = Color(0xCC171D2C)) {
+                    NavigationBar(containerColor = Color(0xEE111A2B)) {
                         listOf("Songs", "Favourites", "Playlists", "Discover").forEach { tab ->
                             NavigationBarItem(
                                 selected = selectedTab == tab, onClick = { selectedTab = tab },
@@ -300,7 +300,7 @@ private fun OfflineMusicScreen(
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+            Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF101A2D), Color(0xFF080D19), Color(0xFF17162B)))).padding(padding).padding(horizontal = 18.dp)) {
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (selectedTab == "Songs") "LIBRARY" else selectedTab.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
@@ -408,7 +408,7 @@ private fun OfflineMusicScreen(
                                      normaliseTrackText(local.artist) == normaliseTrackText(artist))
                             }
                         }
-                        Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
+                        Card(Modifier.fillMaxWidth().padding(vertical = 9.dp), shape = RoundedCornerShape(25.dp), colors = CardDefaults.cardColors(containerColor = Color(0x66404D68))) {
                             Column(Modifier.padding(20.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFEAF1FF))
@@ -586,11 +586,49 @@ private fun OfflineMusicScreen(
                         Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("IMPORT MUSIC", fontWeight = FontWeight.Bold)
                     }
                 } else {
+                    if (selectedTab == "Songs") {
+                        Card(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp), shape = RoundedCornerShape(30.dp), colors = CardDefaults.cardColors(containerColor = Color(0x884D5D7E))) {
+                            Row(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0x995F7398), Color(0x665A5C91), Color(0x332E496A)))).padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(76.dp).background(Brush.radialGradient(listOf(Color(0xFFEAF1FF), Color(0x886E86B5), Color.Transparent)), CircleShape), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.QueueMusic, null, tint = Color.White, modifier = Modifier.size(42.dp))
+                                }
+                                Spacer(Modifier.width(16.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Ready to Play", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                                    Text("${tracks.size} songs in your library", color = Color(0xFFD9E2F3), style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                            }
+                        }
+                        Text("QUICK ACTIONS", color = Color(0xFFDCE7FA), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.2.sp)
+                        Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf("Play All", "Shuffle", "Repeat", "Add").forEach { action ->
+                                Card(Modifier.weight(1f).clickable {
+                                    when (action) {
+                                        "Play All" -> if (visibleTracks.isNotEmpty()) { current = visibleTracks.first(); startQueue(visibleTracks.map { Uri.parse(it.uri) }, false, false) { playing = it } }
+                                        "Shuffle" -> if (visibleTracks.isNotEmpty()) { current = visibleTracks.first(); startQueue(visibleTracks.map { Uri.parse(it.uri) }, true, false) { playing = it } }
+                                        "Repeat" -> message = "Use the repeat control in your playlist."
+                                        "Add" -> picker.launch(arrayOf("audio/mpeg", "audio/*"))
+                                    }
+                                }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0x66404D68))) {
+                                    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(when (action) { "Play All" -> Icons.Default.PlayArrow; "Shuffle" -> Icons.Default.Shuffle; "Repeat" -> Icons.Default.QueueMusic; else -> Icons.Default.Add }, null, tint = Color.White, modifier = Modifier.size(25.dp))
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(action, color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("RECENTLY ADDED", color = Color(0xFFDCE7FA), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                            Text("See all  ›", color = Color(0xFFBFCDE5), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                     val batches = visibleTracks.filter { it.batchId > 0L }.groupBy { it.batchId }.toSortedMap(compareByDescending { it })
                     if (selectedTab == "Songs" && batches.isNotEmpty()) {
                         Text("IMPORT BATCHES", color = Color(0xFFEAF1FF), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                         batches.forEach { (batchId, batchTracks) ->
-                            Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
+                            Card(Modifier.fillMaxWidth().padding(vertical = 9.dp), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0x66404D68))) {
                                 Column(Modifier.padding(18.dp)) {
                                     Text(java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.UK).format(java.util.Date(batchId)), fontWeight = FontWeight.SemiBold)
                                     Text("${batchTracks.size} tracks imported together", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
@@ -615,7 +653,7 @@ private fun OfflineMusicScreen(
                     LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
                         items(visibleTracks, key = { it.uri }) { track ->
                             Row(Modifier.fillMaxWidth().clickable { current = track; playTrack(Uri.parse(track.uri)) { playing = it } }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Color(0xFF34415A), Color(0xFF293750))), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFEAF1FF), modifier = Modifier.size(25.dp)) }
+                                Box(Modifier.size(58.dp).background(Brush.linearGradient(listOf(Color(0xFF7B8BAA), Color(0xFF394A6A), Color(0xFF5A5481))), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFEAF1FF), modifier = Modifier.size(25.dp)) }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
