@@ -257,12 +257,12 @@ private fun OfflineMusicScreen(
         .filter { it.title.contains(search, true) || it.artist.contains(search, true) }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFFDDE7FF), background = Color(0xFF080B13),
-        surface = Color(0xFF171D2C), onBackground = Color(0xFFF7F9FF),
+        primary = Color(0xFFDDE7FF), background = Color(0xFF090D17),
+        surface = Color(0xFF171F30), onBackground = Color(0xFFF7F9FF),
         onSurface = Color(0xFFF7F9FF)
     )) {
         Scaffold(
-            containerColor = Color(0xFF080B13),
+            containerColor = Color(0xFF090D17),
             topBar = {
                 TopAppBar(
                     title = {
@@ -272,19 +272,19 @@ private fun OfflineMusicScreen(
                         }
                     },
                     actions = { IconButton(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/*")) }) { Icon(Icons.Default.Add, "Import music", tint = Color(0xFFDDE7FF)) } },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF080B13))
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF090D17))
                 )
             },
             bottomBar = {
                 Column {
                     current?.let { track ->
-                        Row(Modifier.fillMaxWidth().background(Color(0xCC283149)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().background(Color(0xCC222C40)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                                 Text(track.artist, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                             }
                             IconButton(onClick = { togglePlayback { playing = it } }) {
-                                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Color(0xFFB7F36B))
+                                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Color(0xFFEAF1FF))
                             }
                         }
                     }
@@ -311,12 +311,12 @@ private fun OfflineMusicScreen(
                         value = search, onValueChange = { search = it },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text(if (selectedTab == "Discover") "Search free music" else "Find a track or artist") },
-                        leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = Color(0xFFB7F36B)) },
+                        leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = Color(0xFFEAF1FF)) },
                         singleLine = true, shape = RoundedCornerShape(18.dp)
                     )
                 Spacer(Modifier.height(10.dp))
                 if (selectedTab == "Discover") {
-                    Text("MUSIC DISCOVERY", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("MUSIC DISCOVERY", color = Color(0xFFEAF1FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     Text("Search by song title or artist. Results appear right here — no external website needed. Internet connection required.", color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
                     Button(
                         onClick = {
@@ -335,7 +335,7 @@ private fun OfflineMusicScreen(
                         },
                         enabled = !searching,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color.Black)
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEAF1FF), contentColor = Color.Black)
                     ) { Text(if (searching) "SEARCHING…" else "SEARCH MUSIC", fontWeight = FontWeight.Bold) }
                     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                         items(discoveryResults, key = { it.identifier + it.fileName }) { result ->
@@ -347,7 +347,7 @@ private fun OfflineMusicScreen(
                                 Column(Modifier.padding(14.dp)) {
                                     Text(result.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text(result.creator, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
-                                    Text("Licence: ${result.licenseUrl.substringAfterLast('/').uppercase()}", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
+                                    Text("Licence: ${result.licenseUrl.substringAfterLast('/').uppercase()}", color = Color(0xFFEAF1FF), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         TextButton(onClick = {
                                             scope.launch {
@@ -364,8 +364,8 @@ private fun OfflineMusicScreen(
                                                 }
                                             }
                                         }) {
-                                            Icon(Icons.Default.Add, null, tint = Color(0xFFB7F36B))
-                                            Text("DOWNLOAD", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold)
+                                            Icon(Icons.Default.Add, null, tint = Color(0xFFEAF1FF))
+                                            Text("DOWNLOAD", color = Color(0xFFEAF1FF), fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -411,11 +411,11 @@ private fun OfflineMusicScreen(
                         Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
                             Column(Modifier.padding(20.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFB7F36B))
+                                    Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFEAF1FF))
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(name, fontWeight = FontWeight.SemiBold)
-                                        Text("$playableCount of ${songs.size} ready to play", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelSmall)
+                                        Text("$playableCount of ${songs.size} ready to play", color = Color(0xFFEAF1FF), style = MaterialTheme.typography.labelSmall)
                                     }
                                     Text("${songs.size}", color = Color.Gray)
                                 }
@@ -431,7 +431,7 @@ private fun OfflineMusicScreen(
                                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = { if (playableTracks.isNotEmpty()) { current = playableTracks.first(); startQueue(playableTracks.map { Uri.parse(it.uri) }, false, playlistRepeat.value) { playing = it } } },
                                         enabled = playableTracks.isNotEmpty(), modifier = Modifier.weight(1f),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color.Black)) {
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEAF1FF), contentColor = Color.Black)) {
                                         Icon(Icons.Default.PlayArrow, null); Text("PLAY ALL")
                                     }
                                     OutlinedButton(onClick = { if (playableTracks.isNotEmpty()) { current = playableTracks.first(); startQueue(playableTracks.map { Uri.parse(it.uri) }, true, playlistRepeat.value) { playing = it } } },
@@ -559,21 +559,21 @@ private fun OfflineMusicScreen(
                                             Icon(
                                                 if (local != null) Icons.Default.PlayArrow else Icons.Default.FolderOpen,
                                                 null,
-                                                tint = if (local != null) Color(0xFFB7F36B) else Color.Gray
+                                                tint = if (local != null) Color(0xFFEAF1FF) else Color.Gray
                                             )
                                             Spacer(Modifier.width(10.dp))
                                             Column(Modifier.weight(1f)) {
                                                 Text("$title", maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFE6E9ED), style = MaterialTheme.typography.bodyMedium)
                                                 Text(
                                                     if (local != null) artist.ifBlank { local.artist } else "Audio file not on this device",
-                                                    color = if (local != null) Color(0xFF9BA3AD) else Color(0xFFD2A66B),
+                                                    color = if (local != null) Color(0xFF9BA3AD) else Color(0xFFC9D8F2),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     maxLines = 1, overflow = TextOverflow.Ellipsis
                                                 )
                                             }
-                                            if (local != null) Text("PLAY", color = Color(0xFFB7F36B), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            if (local != null) Text("PLAY", color = Color(0xFFEAF1FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                         }
-                                        if (index < songs.lastIndex) HorizontalDivider(color = Color(0xFF222830))
+                                        if (index < songs.lastIndex) HorizontalDivider(color = Color(0xFF303B50))
                                     }
                                 }
                             }
@@ -582,13 +582,13 @@ private fun OfflineMusicScreen(
                     }
                 } else if (visibleTracks.isEmpty()) {
                     EmptyState("Your music starts here", "Import MP3 files stored on your phone. Once imported, playback works without mobile data or Wi-Fi.")
-                    Button(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color.Black)) {
+                    Button(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEAF1FF), contentColor = Color.Black)) {
                         Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("IMPORT MUSIC", fontWeight = FontWeight.Bold)
                     }
                 } else {
                     val batches = visibleTracks.filter { it.batchId > 0L }.groupBy { it.batchId }.toSortedMap(compareByDescending { it })
                     if (selectedTab == "Songs" && batches.isNotEmpty()) {
-                        Text("IMPORT BATCHES", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                        Text("IMPORT BATCHES", color = Color(0xFFEAF1FF), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                         batches.forEach { (batchId, batchTracks) ->
                             Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
                                 Column(Modifier.padding(18.dp)) {
@@ -610,26 +610,26 @@ private fun OfflineMusicScreen(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${visibleTracks.size} TRACKS", color = Color.Gray, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { shuffle = !shuffle }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffle) Color(0xFFB7F36B) else Color.Gray); Text("Shuffle") }
+                        TextButton(onClick = { shuffle = !shuffle }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffle) Color(0xFFEAF1FF) else Color.Gray); Text("Shuffle") }
                     }
                     LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
                         items(visibleTracks, key = { it.uri }) { track ->
                             Row(Modifier.fillMaxWidth().clickable { current = track; playTrack(Uri.parse(track.uri)) { playing = it } }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Color(0xFF314A3B), Color(0xFF263044))), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFB7F36B), modifier = Modifier.size(25.dp)) }
+                                Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Color(0xFF34415A), Color(0xFF293750))), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFEAF1FF), modifier = Modifier.size(25.dp)) }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                                     Text(track.artist, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = { if (favourites.contains(track.uri)) favourites.remove(track.uri) else favourites.add(track.uri); saveFavourites() }) {
-                                    Icon(if (favourites.contains(track.uri)) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favourite", tint = if (favourites.contains(track.uri)) Color(0xFFB7F36B) else Color.Gray)
+                                    Icon(if (favourites.contains(track.uri)) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favourite", tint = if (favourites.contains(track.uri)) Color(0xFFEAF1FF) else Color.Gray)
                                 }
                             }
-                            HorizontalDivider(color = Color(0xFF222830))
+                            HorizontalDivider(color = Color(0xFF303B50))
                         }
                     }
                 }
-                if (message.isNotBlank()) Text(message, color = Color(0xFFB7F36B), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
+                if (message.isNotBlank()) Text(message, color = Color(0xFFEAF1FF), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
             }
         }
     }
@@ -675,7 +675,7 @@ private fun OfflineMusicScreen(
                                     Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         if (alreadyAdded) "Already in playlist" else track.artist,
-                                        color = if (alreadyAdded) Color(0xFFB7F36B) else Color.Gray,
+                                        color = if (alreadyAdded) Color(0xFFEAF1FF) else Color.Gray,
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1
                                     )
@@ -892,8 +892,8 @@ private fun normaliseTrackText(value: String): String =
 @Composable
 private fun EmptyState(title: String, detail: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(76.dp).background(Color(0xFF172019), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFB7F36B), modifier = Modifier.size(34.dp))
+        Box(Modifier.size(76.dp).background(Color(0xFF202A3B), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFEAF1FF), modifier = Modifier.size(34.dp))
         }
         Spacer(Modifier.height(14.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
