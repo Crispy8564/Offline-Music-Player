@@ -122,6 +122,8 @@ private fun OfflineMusicScreen(
     var search by remember { mutableStateOf("") }
     var showCreate by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
+    var addSongsToPlaylist by remember { mutableStateOf<String?>(null) }
+    val selectedTrackUris = remember { mutableStateListOf<String>() }
     var shuffle by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var discoveryResults by remember { mutableStateOf<List<ArchiveTrack>>(emptyList()) }
@@ -424,6 +426,17 @@ private fun OfflineMusicScreen(
                                     Text("${songs.size}", color = Color.Gray)
                                 }
                                 val missingCount = songs.size - playableCount
+                                OutlinedButton(
+                                    onClick = {
+                                        addSongsToPlaylist = name
+                                        selectedTrackUris.clear()
+                                    },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                                ) {
+                                    Icon(Icons.Default.Add, null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("ADD SONGS FROM LIBRARY")
+                                }
                                 var playlistDownloading by remember(name) { mutableStateOf(false) }
                                 if (missingCount > 0) {
                                     OutlinedButton(
@@ -581,6 +594,83 @@ private fun OfflineMusicScreen(
         }
     }
 
+    addSongsToPlaylist?.let { targetPlaylist ->
+        val availableTracks = tracks.toList()
+        AlertDialog(
+            onDismissRequest = { addSongsToPlaylist = null; selectedTrackUris.clear() },
+            title = { Text("Add songs to $targetPlaylist") },
+            text = {
+                if (availableTracks.isEmpty()) {
+                    Text("Your music library is empty. Import some MP3 files first, then add them to this playlist.")
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())
+                    ) {
+                        Text("Select the songs you want to add.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(8.dp))
+                        availableTracks.forEach { track ->
+                            val alreadyAdded = playlists[targetPlaylist].orEmpty().any { entry ->
+                                val title = entry.substringBefore(" — ").trim()
+                                val artist = entry.substringAfter(" — ", "").trim()
+                                normaliseTrackText(title) == normaliseTrackText(track.title) &&
+                                    (artist.isBlank() || normaliseTrackText(artist) == normaliseTrackText(track.artist))
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().clickable(enabled = !alreadyAdded) {
+                                    if (selectedTrackUris.contains(track.uri)) selectedTrackUris.remove(track.uri)
+                                    else selectedTrackUris.add(track.uri)
+                                }.padding(vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = selectedTrackUris.contains(track.uri) || alreadyAdded,
+                                    enabled = !alreadyAdded,
+                                    onCheckedChange = { checked ->
+                                        if (checked) {
+                                            if (!selectedTrackUris.contains(track.uri)) selectedTrackUris.add(track.uri)
+                                        } else selectedTrackUris.remove(track.uri)
+                                    }
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        if (alreadyAdded) "Already in playlist" else track.artist,
+                                        color = if (alreadyAdded) Color(0xFFB7F36B) else Color.Gray,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = selectedTrackUris.isNotEmpty(),
+                    onClick = {
+                        val destination = playlists[targetPlaylist] ?: mutableListOf<String>().also { playlists[targetPlaylist] = it }
+                        val chosen = tracks.filter { selectedTrackUris.contains(it.uri) }
+                        chosen.forEach { track ->
+                            val entry = "${track.title} — ${track.artist}"
+                            if (destination.none { existing ->
+                                normaliseTrackText(existing.substringBefore(" — ").trim()) == normaliseTrackText(track.title) &&
+                                    normaliseTrackText(existing.substringAfter(" — ", "").trim()) == normaliseTrackText(track.artist)
+                            }) destination.add(entry)
+                        }
+                        savePlaylists()
+                        message = "Added ${chosen.size} song(s) to $targetPlaylist."
+                        selectedTrackUris.clear()
+                        addSongsToPlaylist = null
+                    }
+                ) { Text("ADD SELECTED (${selectedTrackUris.size})") }
+            },
+            dismissButton = {
+                TextButton(onClick = { addSongsToPlaylist = null; selectedTrackUris.clear() }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showCreate) AlertDialog(
         onDismissRequest = { showCreate = false },
         title = { Text("New playlist") },
@@ -593,7 +683,7 @@ private fun OfflineMusicScreen(
                     savePlaylists()
                     playlistName = ""
                     showCreate = false
-                    message = "Playlist created. Adding tracks is the next improvement."
+                    message = "Playlist created. Tap ADD SONGS FROM LIBRARY to add tracks."
                 }
             }) { Text("Create") }
         },
