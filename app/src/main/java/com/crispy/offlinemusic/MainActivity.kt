@@ -32,6 +32,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -691,11 +692,7 @@ private fun OfflineMusicScreen(
                     Spacer(Modifier.weight(1f))
                     Text("⋮", color = Color.White, style = MaterialTheme.typography.headlineLarge)
                 }
-                Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp).background(Brush.linearGradient(listOf(Color(0xFF263B5D), Color(0xFF6A638B), Color(0xFF111D33))), RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
-                    Box(Modifier.fillMaxSize().padding(3.dp).background(Brush.radialGradient(listOf(Color(0xFF7C91B7), Color(0xFF273A5B), Color(0xFF10182A))), RoundedCornerShape(30.dp)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFEAF1FF), modifier = Modifier.size(112.dp))
-                    }
-                }
+                TrackArtwork(context, track.uri, Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp), 30.dp)
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(track.title, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(6.dp))
@@ -987,6 +984,28 @@ private fun normaliseTrackText(value: String): String =
         .replace(Regex("""[^a-z0-9]+"""), " ")
         .trim()
         .replace(Regex("""\\s+"""), " ")
+
+@Composable
+private fun TrackArtwork(context: Context, uri: String, modifier: Modifier = Modifier, corner: androidx.compose.ui.unit.Dp = 16.dp) {
+    val bitmap = remember(uri) {
+        runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, Uri.parse(uri))
+                retriever.embeddedPicture?.let { bytes -> android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+            } finally { retriever.release() }
+        }.getOrNull()
+    }
+    Box(modifier.clip(RoundedCornerShape(corner)).background(
+        Brush.linearGradient(listOf(Color(0xFF34415A), Color(0xFF202B43), Color(0xFF625A86)))
+    ), contentAlignment = Alignment.Center) {
+        if (bitmap != null) {
+            Image(bitmap.asImageBitmap(), contentDescription = "Album artwork", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        } else {
+            Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFEAF1FF), modifier = Modifier.size(42.dp))
+        }
+    }
+}
 
 @Composable
 private fun EmptyState(title: String, detail: String) {
