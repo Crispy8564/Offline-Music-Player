@@ -304,8 +304,9 @@ private fun OfflineMusicScreen(
                                 searching = true
                                 message = "Searching free music…"
                                 try {
-                                    discoveryResults = FreeMusicArchive.search(search)
-                                    message = if (discoveryResults.isEmpty()) "No matching tracks with supported licence information were found. Try another title." else "Found ${discoveryResults.size} matching track(s)."
+                                    val report = FreeMusicArchive.search(search)
+                                    discoveryResults = report.tracks
+                                    message = if (report.tracks.isNotEmpty()) "Found ${report.tracks.size} authorised download(s)." else if (report.catalogueItems == 0) "The catalogue returned no results. Try a shorter title or artist." else if (report.licensedItems == 0) "Found ${report.catalogueItems} catalogue item(s), but none showed a supported free-use licence." else "Found ${report.licensedItems} licensed item(s), but no MP3 files were available."
                                 } catch (e: Exception) {
                                     message = "Search failed: ${e.message ?: "Please try again."}"
                                 } finally { searching = false }
@@ -397,7 +398,11 @@ private fun OfflineMusicScreen(
                                             playlistDownloading = true
                                             scope.launch {
                                                 var downloaded = 0
-                                                var notFound = 0
+                                                var noCatalogueMatch = 0
+                                                var noFreeLicence = 0
+                                                var noMp3 = 0
+                                                var searchErrors = 0
+                                                var downloadErrors = 0
                                                 try {
                                                     for (song in songs) {
                                                         val title = song.substringBefore(" — ").trim()
@@ -408,27 +413,52 @@ private fun OfflineMusicScreen(
                                                                  normaliseTrackText(local.artist) == normaliseTrackText(artist))
                                                         }
                                                         if (alreadyOnPhone) continue
-                                                        message = "Looking for $title…"
-                                                        val candidates = runCatching { FreeMusicArchive.search(title) }.getOrDefault(emptyList())
+                                                        message = "Searching: $title…"
+                                                        val report = try {
+                                                            FreeMusicArchive.search(title, artist)
+                                                        } catch (e: Exception) {
+                                                            searchErrors++
+                                                            continue
+                                                        }
+                                                        if (report.catalogueItems == 0) {
+                                                            noCatalogueMatch++
+                                                            continue
+                                                        }
+                                                        if (report.licensedItems == 0) {
+                                                            noFreeLicence++
+                                                            continue
+                                                        }
+                                                        if (report.tracks.isEmpty()) {
+                                                            noMp3++
+                                                            continue
+                                                        }
                                                         val wantedTitle = normaliseTrackText(title)
-                                                        val match = candidates.firstOrNull { candidate ->
-                                                            normaliseTrackText(candidate.title) == wantedTitle &&
-                                                                (artist.isBlank() || artist.equals("Unknown artist", true) ||
-                                                                 normaliseTrackText(candidate.creator).contains(normaliseTrackText(artist)) ||
-                                                                 normaliseTrackText(artist).contains(normaliseTrackText(candidate.creator)))
+                                                        val wantedArtist = normaliseTrackText(artist)
+                                                        val match = report.tracks.firstOrNull { candidate ->
+                                                            val foundTitle = normaliseTrackText(candidate.title)
+                                                            val titleMatches = foundTitle == wantedTitle ||
+                                                                foundTitle.contains(wantedTitle) || wantedTitle.contains(foundTitle)
+                                                            val foundArtist = normaliseTrackText(candidate.creator)
+                                                            val artistMatches = wantedArtist.isBlank() || wantedArtist == "unknown artist" ||
+                                                                foundArtist == wantedArtist ||
+                                                                foundArtist.contains(wantedArtist) ||
+                                                                wantedArtist.contains(foundArtist)
+                                                            titleMatches && artistMatches
                                                         }
                                                         if (match == null) {
-                                                            notFound++
-                                                        } else {
-                                                            val uri = runCatching { FreeMusicArchive.download(context, match) }.getOrNull()
-                                                            if (uri != null) {
-                                                                tracks.add(Track(uri.toString(), match.title, match.creator))
-                                                                downloaded++
-                                                            } else notFound++
+                                                            noCatalogueMatch++
+                                                            continue
+                                                        }
+                                                        try {
+                                                            val uri = FreeMusicArchive.download(context, match)
+                                                            tracks.add(Track(uri.toString(), match.title, match.creator))
+                                                            downloaded++
+                                                        } catch (e: Exception) {
+                                                            downloadErrors++
                                                         }
                                                     }
                                                     saveTracks()
-                                                    message = "Finished: downloaded $downloaded; $notFound still need audio files."
+                                                    message = "Finished: $downloaded downloaded. No catalogue match: $noCatalogueMatch; no supported licence: $noFreeLicence; no MP3: $noMp3; search errors: $searchErrors; download errors: $downloadErrors."
                                                 } finally {
                                                     playlistDownloading = false
                                                 }
