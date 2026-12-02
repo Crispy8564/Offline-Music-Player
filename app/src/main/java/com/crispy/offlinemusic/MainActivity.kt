@@ -388,6 +388,58 @@ private fun OfflineMusicScreen(
                                     }
                                     Text("${songs.size}", color = Color.Gray)
                                 }
+                                val missingCount = songs.size - playableCount
+                                var playlistDownloading by remember(name) { mutableStateOf(false) }
+                                if (missingCount > 0) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (playlistDownloading) return@OutlinedButton
+                                            playlistDownloading = true
+                                            scope.launch {
+                                                var downloaded = 0
+                                                var notFound = 0
+                                                try {
+                                                    for (song in songs) {
+                                                        val title = song.substringBefore(" — ").trim()
+                                                        val artist = song.substringAfter(" — ", "").trim()
+                                                        val alreadyOnPhone = tracks.any { local ->
+                                                            normaliseTrackText(local.title) == normaliseTrackText(title) &&
+                                                                (artist.isBlank() || artist.equals("Unknown artist", true) ||
+                                                                 normaliseTrackText(local.artist) == normaliseTrackText(artist))
+                                                        }
+                                                        if (alreadyOnPhone) continue
+                                                        message = "Looking for $title…"
+                                                        val candidates = runCatching { FreeMusicArchive.search(title) }.getOrDefault(emptyList())
+                                                        val wantedTitle = normaliseTrackText(title)
+                                                        val match = candidates.firstOrNull { candidate ->
+                                                            normaliseTrackText(candidate.title) == wantedTitle &&
+                                                                (artist.isBlank() || artist.equals("Unknown artist", true) ||
+                                                                 normaliseTrackText(candidate.creator).contains(normaliseTrackText(artist)) ||
+                                                                 normaliseTrackText(artist).contains(normaliseTrackText(candidate.creator)))
+                                                        }
+                                                        if (match == null) {
+                                                            notFound++
+                                                        } else {
+                                                            val uri = runCatching { FreeMusicArchive.download(context, match) }.getOrNull()
+                                                            if (uri != null) {
+                                                                tracks.add(Track(uri.toString(), match.title, match.creator))
+                                                                downloaded++
+                                                            } else notFound++
+                                                        }
+                                                    }
+                                                    saveTracks()
+                                                    message = "Finished: downloaded $downloaded; $notFound still need audio files."
+                                                } finally {
+                                                    playlistDownloading = false
+                                                }
+                                            }
+                                        },
+                                        enabled = !playlistDownloading,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(if (playlistDownloading) "SEARCHING & DOWNLOADING…" else "FIND & DOWNLOAD MISSING SONGS ($missingCount)")
+                                    }
+                                }
                                 if (songs.isNotEmpty()) {
                                     HorizontalDivider(color = Color(0xFF29313A), modifier = Modifier.padding(top = 10.dp))
                                     songs.forEachIndexed { index, song ->
