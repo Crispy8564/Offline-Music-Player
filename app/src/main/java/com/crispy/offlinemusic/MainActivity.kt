@@ -122,7 +122,10 @@ class MainActivity : ComponentActivity() {
 private fun OfflineMusicScreen(
     context: Context,
     playTrack: (Uri, (Boolean) -> Unit) -> Unit,
-    togglePlayback: ((Boolean) -> Unit) -> Unit
+    togglePlayback: ((Boolean) -> Unit) -> Unit,
+    startQueue: (List<Uri>, Boolean, Boolean, (Boolean) -> Unit) -> Unit,
+    skipQueue: (Int) -> Unit,
+    setQueueRepeat: (Boolean) -> Unit
 ) {
     val prefs = remember { context.getSharedPreferences("offline_music", Context.MODE_PRIVATE) }
     val tracks = remember {
@@ -184,6 +187,7 @@ private fun OfflineMusicScreen(
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val batchId = System.currentTimeMillis()
         uris.forEach { uri ->
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             if (tracks.none { it.uri == uri.toString() }) {
@@ -630,6 +634,28 @@ private fun OfflineMusicScreen(
                         Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("IMPORT MUSIC", fontWeight = FontWeight.Bold)
                     }
                 } else {
+                    val batches = visibleTracks.filter { it.batchId > 0L }.groupBy { it.batchId }.toSortedMap(compareByDescending { it })
+                    if (selectedTab == "Songs" && batches.isNotEmpty()) {
+                        Text("IMPORT BATCHES", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                        batches.forEach { (batchId, batchTracks) ->
+                            Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22))) {
+                                Column(Modifier.padding(18.dp)) {
+                                    Text(java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.UK).format(java.util.Date(batchId)), fontWeight = FontWeight.SemiBold)
+                                    Text("${batchTracks.size} tracks imported together", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                                    var batchTarget by remember(batchId) { mutableStateOf(false) }
+                                    OutlinedButton(onClick = { batchTarget = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("ADD WHOLE BATCH TO PLAYLIST") }
+                                    if (batchTarget) AlertDialog(onDismissRequest = { batchTarget = false }, title = { Text("Choose a playlist") },
+                                        text = { Column { if (playlists.isEmpty()) Text("Create a playlist first.") else playlists.keys.forEach { target ->
+                                            TextButton(onClick = {
+                                                val dest = playlists[target] ?: mutableListOf<String>().also { playlists[target] = it }
+                                                batchTracks.forEach { t -> val entry = "${t.title} — ${t.artist}"; if (dest.none { normaliseTrackText(it) == normaliseTrackText(entry) }) dest.add(entry) }
+                                                savePlaylists(); message = "Added batch to $target"; batchTarget = false
+                                            }) { Text(target) }
+                                        } } }, confirmButton = { TextButton(onClick = { batchTarget = false }) { Text("Close") } })
+                                }
+                            }
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${visibleTracks.size} TRACKS", color = Color.Gray, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = { shuffle = !shuffle }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffle) Color(0xFFB7F36B) else Color.Gray); Text("Shuffle") }
