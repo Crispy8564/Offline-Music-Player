@@ -169,8 +169,8 @@ private fun OfflineMusicScreen(
                         message = "No playlists found. Choose the Spotify playlist JSON file or the original Spotify data ZIP."
                     } else {
                         imported.forEach { (name, songs) ->
-                            val uniqueName = if (playlists.containsKey(name)) "$name (Spotify)" else name
-                            playlists[uniqueName] = songs.toMutableList()
+                            // Re-importing the same playlist replaces its older, incorrectly parsed version.
+                            playlists[name] = songs.toMutableList()
                         }
                         savePlaylists()
                         message = "Imported ${imported.size} Spotify playlist(s). Song lists are saved in your app."
@@ -508,17 +508,24 @@ private fun importSpotifyPlaylists(context: Context, uri: Uri): List<Pair<String
             if (line.startsWith("track name", true) || line.equals("tracks", true) ||
                 line.equals("songs", true) || line.equals("title", true)) continue
             val byMatch = Regex("""^(.+?)\s+by\s+(.+)$""", RegexOption.IGNORE_CASE).matchEntire(line)
-            val splitMatch = Regex("""^(.+?)\s+(?:—|–|\||\t| - )\s*(.+)$""").matchEntire(line)
+            // Spotify playlist TXT exports commonly use "Artist - Track title".
+            // Split only at the first separator so hyphens later in a song title are preserved.
+            val artistFirst = Regex("""^(.+?)\s+-\s+(.+)$""").matchEntire(line)
+            val titleFirst = Regex("""^(.+?)\s+[—–|\t]\s*(.+)$""").matchEntire(line)
             val title: String
             val artist: String
             when {
+                artistFirst != null -> {
+                    artist = artistFirst.groupValues[1].trim()
+                    title = artistFirst.groupValues[2].trim()
+                }
                 byMatch != null -> {
                     title = byMatch.groupValues[1].trim()
                     artist = byMatch.groupValues[2].trim()
                 }
-                splitMatch != null -> {
-                    title = splitMatch.groupValues[1].trim()
-                    artist = splitMatch.groupValues[2].trim()
+                titleFirst != null -> {
+                    title = titleFirst.groupValues[1].trim()
+                    artist = titleFirst.groupValues[2].trim()
                 }
                 else -> {
                     title = line
