@@ -37,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +52,7 @@ import org.json.JSONObject
 import kotlinx.coroutines.launch
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
+import kotlin.math.sin
 
 private data class Track(val uri: String, val title: String, val artist: String = "Unknown artist", val batchId: Long = 0L)
 
@@ -170,6 +173,8 @@ private fun OfflineMusicScreen(
     var selectedAccentName by remember { mutableStateOf(prefs.getString("app_accent", "Ice Blue") ?: "Ice Blue") }
     var glassStrength by remember { mutableFloatStateOf(prefs.getFloat("glass_strength", 0.42f)) }
     var glowStrength by remember { mutableFloatStateOf(prefs.getFloat("glow_strength", 0.55f)) }
+    val backdropTransition = rememberInfiniteTransition(label = "ambient background")
+    val backdropMotion by backdropTransition.animateFloat(initialValue = 0f, targetValue = 1f, animationSpec = infiniteRepeatable(animation = tween(durationMillis = 18000), repeatMode = RepeatMode.Restart), label = "background drift")
     var current by remember { mutableStateOf<Track?>(null) }
     var playing by remember { mutableStateOf(false) }
     var showFullPlayer by remember { mutableStateOf(false) }
@@ -269,11 +274,11 @@ private fun OfflineMusicScreen(
     }
 
     val visibleTracks = tracks.filter { it.title.contains(search, true) || it.artist.contains(search, true) }
-    val themeBackground = when (selectedTheme) { "Mono Glass" -> Color(0xFF080808); "Arctic Glass" -> Color(0xFF101820); "Aurora Glass" -> Color(0xFF101426); else -> Color(0xFF090D17) }
-    val themeSurface = when (selectedTheme) { "Mono Glass" -> Color(0xFF202020); "Arctic Glass" -> Color(0xFF1D2A34); "Aurora Glass" -> Color(0xFF20213A); else -> Color(0xFF171F30) }
+    val themeBackground = when (selectedTheme) { "Mono Glass" -> Color(0xFF080808); "Arctic Glass" -> Color(0xFF101820); "Aurora Glass" -> Color(0xFF101426); "Christmas Glow" -> Color(0xFF071711); else -> Color(0xFF090D17) }
+    val themeSurface = when (selectedTheme) { "Mono Glass" -> Color(0xFF202020); "Arctic Glass" -> Color(0xFF1D2A34); "Aurora Glass" -> Color(0xFF20213A); "Christmas Glow" -> Color(0xFF173126); else -> Color(0xFF171F30) }
     val accentChoices = listOf("Ice Blue" to Color(0xFFBFD8FF), "Violet" to Color(0xFFC7A8FF), "Rose" to Color(0xFFFFB7D5), "Mint" to Color(0xFF9FE8D1), "Amber" to Color(0xFFFFD39A), "White" to Color(0xFFF4F6FF))
     val themeAccent = accentChoices.firstOrNull { it.first == selectedAccentName }?.second ?: Color(0xFFDDE7FF)
-    val backdropColors = when (selectedBackdrop) { "Nebula" -> listOf(Color(0xFF080A18), Color(0xFF252044), Color(0xFF101A32)); "Deep Space" -> listOf(Color(0xFF03060D), Color(0xFF142238), Color(0xFF080F1E)); "Rose Haze" -> listOf(Color(0xFF100B18), Color(0xFF382238), Color(0xFF20182C)); "Emerald Night" -> listOf(Color(0xFF06120F), Color(0xFF183B37), Color(0xFF101D2B)); else -> listOf(Color(0xFF070B17), Color(0xFF27375A), Color(0xFF29234B)) }
+    val backdropColors = when (selectedBackdrop) { "Nebula" -> listOf(Color(0xFF080A18), Color(0xFF252044), Color(0xFF101A32)); "Deep Space" -> listOf(Color(0xFF03060D), Color(0xFF142238), Color(0xFF080F1E)); "Rose Haze" -> listOf(Color(0xFF100B18), Color(0xFF382238), Color(0xFF20182C)); "Emerald Night" -> listOf(Color(0xFF06120F), Color(0xFF183B37), Color(0xFF101D2B)); "Christmas" -> listOf(Color(0xFF030D0A), Color(0xFF123D2B), Color(0xFF421B25), Color(0xFF080D13)); else -> listOf(Color(0xFF070B17), Color(0xFF27375A), Color(0xFF29234B)) }
     val backdropBrush = Brush.linearGradient(backdropColors)
     val glassPanel = Color(0xFFB9C9E8).copy(alpha = glassStrength)
     val glowTint = themeAccent.copy(alpha = glowStrength * 0.22f)
@@ -284,7 +289,7 @@ private fun OfflineMusicScreen(
         onSurface = Color(0xFFF7F9FF)
     )) {
         Scaffold(
-            containerColor = themeBackground,
+            containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
                     title = {
@@ -294,7 +299,7 @@ private fun OfflineMusicScreen(
                         }
                     },
                     actions = { IconButton(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/*")) }) { Icon(Icons.Default.Add, "Import music", tint = Color(0xFFDDE7FF)) } },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF090D17))
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
             },
             bottomBar = {
@@ -322,7 +327,20 @@ private fun OfflineMusicScreen(
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().background(backdropBrush).background(Brush.radialGradient(listOf(glowTint, Color.Transparent), radius = 1100f)).padding(padding).padding(horizontal = 18.dp)) {
+            Column(Modifier.fillMaxSize().background(backdropBrush).drawBehind {
+                val christmas = selectedBackdrop == "Christmas" || selectedTheme == "Christmas Glow"
+                val count = if (christmas) 48 else 24
+                repeat(count) { i ->
+                    val seed = i * 0.6180339f
+                    val x = ((seed * 1.73f) % 1f) * size.width
+                    val drift = if (christmas) backdropMotion * 0.42f else backdropMotion * 0.12f
+                    val y = (((i * 0.137f) + drift) % 1f) * size.height
+                    val pulse = (0.5f + 0.5f * sin((backdropMotion * 6.28318f + i).toDouble()).toFloat())
+                    val tint = if (christmas) when (i % 5) { 0 -> Color(0xFFFFE6B0); 1 -> Color(0xFFE7F5EC); 2 -> Color(0xFFB83D4B); else -> Color(0xFF4D9A72) } else themeAccent
+                    drawCircle(color = tint.copy(alpha = if (christmas) 0.16f + pulse * 0.18f else 0.035f + pulse * 0.055f), radius = if (christmas) 1.8.dp.toPx() + (i % 3) * 0.7.dp.toPx() else 2.dp.toPx() + pulse * 2.dp.toPx(), center = Offset(x, y))
+                }
+                drawCircle(color = glowTint, radius = size.minDimension * 0.62f, center = Offset(size.width * (0.25f + backdropMotion * 0.18f), size.height * 0.18f))
+            }.padding(padding).padding(horizontal = 18.dp)) {
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (selectedTab == "Songs") "LIBRARY" else selectedTab.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
@@ -402,7 +420,8 @@ private fun OfflineMusicScreen(
                             Triple("Midnight Glass", "Deep navy glass with cool blue highlights", listOf(Color(0xFF101A2D), Color(0xFF34425F), Color(0xFFDDE7FF))),
                             Triple("Mono Glass", "Black, charcoal and clean white frosted glass", listOf(Color(0xFF080808), Color(0xFF303030), Color(0xFFF5F5F5))),
                             Triple("Arctic Glass", "Icy charcoal with pale silver-blue accents", listOf(Color(0xFF101820), Color(0xFF344B5A), Color(0xFFBDEBFF))),
-                            Triple("Aurora Glass", "Midnight purple with soft violet highlights", listOf(Color(0xFF101426), Color(0xFF40365F), Color(0xFFC6B7FF)))
+                            Triple("Aurora Glass", "Midnight purple with soft violet highlights", listOf(Color(0xFF101426), Color(0xFF40365F), Color(0xFFC6B7FF))),
+                            Triple("Christmas Glow", "Evergreen glass, warm gold light and falling snow", listOf(Color(0xFF071711), Color(0xFF24513A), Color(0xFFFFD58A)))
                         )
                         themeOptions.forEach { option ->
                             val chosen = selectedTheme == option.first
@@ -428,12 +447,12 @@ private fun OfflineMusicScreen(
                         }
                         Text("ATMOSPHERE", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 14.dp))
                         Text("Choose a background mood", color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall)
-                        listOf("Aurora", "Nebula", "Deep Space", "Rose Haze", "Emerald Night").forEach { mood ->
+                        listOf("Aurora", "Nebula", "Deep Space", "Rose Haze", "Emerald Night", "Christmas").forEach { mood ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (selectedBackdrop == mood) glassPanel else Color(0x332C3850)).clickable {
                                 selectedBackdrop = mood
                                 prefs.edit().putString("app_backdrop", mood).apply()
                             }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(mood, color = Color.White, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                Text(if (mood == "Christmas") "Christmas Snowfall" else mood, color = Color.White, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                 if (selectedBackdrop == mood) Text("✓", color = themeAccent, fontWeight = FontWeight.Bold)
                             }
                         }
