@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -164,6 +165,7 @@ private fun OfflineMusicScreen(
         }
     }
     var selectedTab by remember { mutableStateOf("Songs") }
+    var selectedTheme by remember { mutableStateOf(prefs.getString("app_theme", "Midnight Glass") ?: "Midnight Glass") }
     var current by remember { mutableStateOf<Track?>(null) }
     var playing by remember { mutableStateOf(false) }
     var showFullPlayer by remember { mutableStateOf(false) }
@@ -262,16 +264,18 @@ private fun OfflineMusicScreen(
         }
     }
 
-    val visibleTracks = (if (selectedTab == "Favourites") tracks.filter { favourites.contains(it.uri) } else tracks)
-        .filter { it.title.contains(search, true) || it.artist.contains(search, true) }
+    val visibleTracks = tracks.filter { it.title.contains(search, true) || it.artist.contains(search, true) }
+    val themeBackground = when (selectedTheme) { "Mono Glass" -> Color(0xFF080808); "Arctic Glass" -> Color(0xFF101820); "Aurora Glass" -> Color(0xFF101426); else -> Color(0xFF090D17) }
+    val themeSurface = when (selectedTheme) { "Mono Glass" -> Color(0xFF202020); "Arctic Glass" -> Color(0xFF1D2A34); "Aurora Glass" -> Color(0xFF20213A); else -> Color(0xFF171F30) }
+    val themeAccent = when (selectedTheme) { "Mono Glass" -> Color(0xFFF2F2F2); "Arctic Glass" -> Color(0xFFBDEBFF); "Aurora Glass" -> Color(0xFFC6B7FF); else -> Color(0xFFDDE7FF) }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFFDDE7FF), background = Color(0xFF090D17),
-        surface = Color(0xFF171F30), onBackground = Color(0xFFF7F9FF),
+        primary = themeAccent, background = themeBackground,
+        surface = themeSurface, onBackground = Color(0xFFF7F9FF),
         onSurface = Color(0xFFF7F9FF)
     )) {
         Scaffold(
-            containerColor = Color(0xFF090D17),
+            containerColor = themeBackground,
             topBar = {
                 TopAppBar(
                     title = {
@@ -298,10 +302,10 @@ private fun OfflineMusicScreen(
                         }
                     }
                     NavigationBar(containerColor = Color(0xEE111A2B)) {
-                        listOf("Songs", "Favourites", "Playlists", "Discover").forEach { tab ->
+                        listOf("Songs", "Playlists", "Discover", "Settings").forEach { tab ->
                             NavigationBarItem(
                                 selected = selectedTab == tab, onClick = { selectedTab = tab },
-                                icon = { Icon(if (tab == "Favourites") Icons.Default.Favorite else if (tab == "Playlists") Icons.Default.QueueMusic else Icons.Default.FolderOpen, tab) },
+                                icon = { Icon(when (tab) { "Playlists" -> Icons.Default.QueueMusic; "Settings" -> Icons.Default.Settings; "Discover" -> Icons.Default.FolderOpen; else -> Icons.Default.PlayArrow }, tab) },
                                 label = { Text(tab) }
                             )
                         }
@@ -309,7 +313,7 @@ private fun OfflineMusicScreen(
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF101A2D), Color(0xFF080D19), Color(0xFF17162B)))).padding(padding).padding(horizontal = 18.dp)) {
+            Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(themeBackground, themeSurface, themeBackground))).padding(padding).padding(horizontal = 18.dp)) {
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (selectedTab == "Songs") "LIBRARY" else selectedTab.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
@@ -380,6 +384,50 @@ private fun OfflineMusicScreen(
                                 }
                             }
                         }
+                    }
+                } else if (selectedTab == "Settings") {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text("APP THEMES", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp)
+                        Text("Choose the look of your music player. Your choice is saved automatically.", color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodyMedium)
+                        val themeOptions = listOf(
+                            Triple("Midnight Glass", "Deep navy glass with cool blue highlights", listOf(Color(0xFF101A2D), Color(0xFF34425F), Color(0xFFDDE7FF))),
+                            Triple("Mono Glass", "Black, charcoal and clean white frosted glass", listOf(Color(0xFF080808), Color(0xFF303030), Color(0xFFF5F5F5))),
+                            Triple("Arctic Glass", "Icy charcoal with pale silver-blue accents", listOf(Color(0xFF101820), Color(0xFF344B5A), Color(0xFFBDEBFF))),
+                            Triple("Aurora Glass", "Midnight purple with soft violet highlights", listOf(Color(0xFF101426), Color(0xFF40365F), Color(0xFFC6B7FF)))
+                        )
+                        themeOptions.forEach { option ->
+                            val chosen = selectedTheme == option.first
+                            Card(Modifier.fillMaxWidth().clickable {
+                                selectedTheme = option.first
+                                prefs.edit().putString("app_theme", option.first).apply()
+                                message = "${option.first} theme applied."
+                            }, shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(containerColor = if (chosen) themeSurface.copy(alpha = 0.96f) else Color(0x66404D68)),
+                                border = androidx.compose.foundation.BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) themeAccent else Color(0x667D8CA8))) {
+                                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        option.third.forEach { swatch -> Box(Modifier.size(25.dp).background(swatch, CircleShape)) }
+                                    }
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(option.first, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                        Text(option.second, color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    if (chosen) Text("✓", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                                }
+                            }
+                        }
+                        Text("LIBRARY & IMPORT", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 12.dp))
+                        OutlinedButton(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("IMPORT MUSIC")
+                        }
+                        OutlinedButton(onClick = { spotifyImportPicker.launch(arrayOf("application/zip", "application/json", "text/*", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("IMPORT SPOTIFY PLAYLIST")
+                        }
+                        OutlinedButton(onClick = { audioZipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("IMPORT SONGS FROM ZIP")
+                        }
+                        Text("${tracks.size} songs in your library · ${playlists.size} playlists", color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall)
                     }
                 } else if (selectedTab == "Playlists") {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -668,8 +716,8 @@ private fun OfflineMusicScreen(
                                     Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                                     Text(track.artist, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
                                 }
-                                IconButton(onClick = { if (favourites.contains(track.uri)) favourites.remove(track.uri) else favourites.add(track.uri); saveFavourites() }) {
-                                    Icon(if (favourites.contains(track.uri)) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favourite", tint = if (favourites.contains(track.uri)) Color(0xFFEAF1FF) else Color.Gray)
+                                IconButton(onClick = { current = track; playTrack(Uri.parse(track.uri)) { playing = it } }) {
+                                    Icon(Icons.Default.PlayArrow, "Play track", tint = Color(0xFFEAF1FF))
                                 }
                             }
                             HorizontalDivider(color = Color(0xFF303B50))
