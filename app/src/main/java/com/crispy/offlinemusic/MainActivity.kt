@@ -364,7 +364,7 @@ private fun OfflineMusicScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                Column(Modifier.fillMaxSize().background(if (backgroundVideoUri.isNullOrBlank()) backdropBrush else Color.Transparent).drawBehind {
+                Column(Modifier.fillMaxSize().then(if (backgroundVideoUri.isNullOrBlank()) Modifier.background(backdropBrush) else Modifier.background(Color.Transparent)).drawBehind {
                 if (backgroundVideoUri.isNullOrBlank() && isChristmas) {
                     // Distant snowy fir forest: each tree has a trunk and several distinct branch tiers.
                     fun firTree(cx: Float, base: Float, height: Float, width: Float, shade: Color, snow: Color, alpha: Float) {
