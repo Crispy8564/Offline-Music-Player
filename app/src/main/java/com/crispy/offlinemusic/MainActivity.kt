@@ -540,7 +540,7 @@ private fun OfflineMusicScreen(
                 if (backgroundVideoUri.isNullOrBlank()) {
                     drawCircle(color = glowTint, radius = size.minDimension * 0.62f, center = Offset(size.width * (0.25f + backdropMotion * 0.18f), size.height * 0.18f))
                 }
-            }.padding(padding).padding(horizontal = 18.dp)) {
+            }.padding(padding).padding(horizontal = 18.dp).animateContentSize()) {
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (selectedTab == "Songs") "LIBRARY" else selectedTab.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
@@ -632,14 +632,34 @@ private fun OfflineMusicScreen(
                             val chosen = selectedTheme == option.first
                             Card(Modifier.fillMaxWidth().clickable {
                                 selectedTheme = option.first
+                                val themeMood = when (option.first) {
+                                    "White Christmas" -> "Christmas"
+                                    "Ocean Glass" -> "Ocean"
+                                    "Sunset Glass" -> "Sunset"
+                                    "Forest Glass" -> "Forest"
+                                    "Lavender Glass" -> "Lavender"
+                                    "Crimson Glass" -> "Crimson"
+                                    "Mono Glass" -> "Deep Space"
+                                    "Arctic Glass" -> "Aurora"
+                                    "Aurora Glass" -> "Nebula"
+                                    else -> "Aurora"
+                                }
+                                selectedBackdrop = themeMood
+                                selectedAccentName = when (option.first) {
+                                    "White Christmas", "Mono Glass" -> "White"
+                                    "Ocean Glass", "Arctic Glass" -> "Ice Blue"
+                                    "Sunset Glass", "Crimson Glass" -> "Rose"
+                                    "Forest Glass" -> "Mint"
+                                    "Lavender Glass", "Aurora Glass" -> "Violet"
+                                    else -> selectedAccentName
+                                }
                                 if (option.first == "White Christmas") {
-                                    selectedBackdrop = "Christmas"
-                                    selectedAccentName = "White"
                                     glassStrength = 0.48f
                                     glowStrength = 0.72f
-                                    prefs.edit().putString("app_backdrop", "Christmas").putString("app_accent", "White").putFloat("glass_strength", 0.48f).putFloat("glow_strength", 0.72f).apply()
                                 }
-                                prefs.edit().putString("app_theme", option.first).apply()
+                                prefs.edit().putString("app_backdrop", themeMood).putString("app_accent", selectedAccentName)
+                                    .putFloat("glass_strength", glassStrength).putFloat("glow_strength", glowStrength)
+                                    .putString("app_theme", option.first).apply()
                                 message = "${option.first} theme applied."
                             }, shape = RoundedCornerShape(24.dp),
                                 colors = CardDefaults.cardColors(containerColor = if (chosen) themeSurface.copy(alpha = 0.96f) else glassPanel),
