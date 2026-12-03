@@ -11,7 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.compose.ui.viewinterop.AndroidView
 import android.graphics.Matrix
-import android.media.MediaPlayer
 import android.view.Surface
 import android.view.TextureView
 import android.widget.FrameLayout
