@@ -400,8 +400,8 @@ private fun OfflineMusicScreen(
     }
 
     val visibleTracks = tracks.filter { it.title.contains(search, true) || it.artist.contains(search, true) }
-    val themeBackground = when (selectedTheme) { "Mono Glass" -> Color(0xFF080808); "Arctic Glass" -> Color(0xFF101820); "Aurora Glass" -> Color(0xFF101426); "White Christmas" -> Color(0xFF0B1728); "Ocean Glass" -> Color(0xFF061B2B); "Sunset Glass" -> Color(0xFF261326); "Forest Glass" -> Color(0xFF071B16); "Lavender Glass" -> Color(0xFF171329); "Crimson Glass" -> Color(0xFF1B0B13); else -> Color(0xFF090D17) }
-    val themeSurface = when (selectedTheme) { "Mono Glass" -> Color(0xFF202020); "Arctic Glass" -> Color(0xFF1D2A34); "Aurora Glass" -> Color(0xFF20213A); "White Christmas" -> Color(0xFF263B55); "Ocean Glass" -> Color(0xFF12384A); "Sunset Glass" -> Color(0xFF49263A); "Forest Glass" -> Color(0xFF183D31); "Lavender Glass" -> Color(0xFF302747); "Crimson Glass" -> Color(0xFF492033); else -> Color(0xFF171F30) }
+    val themeBackground = when (selectedTheme) { "Mono Glass" -> Color(0xFF080808); "Arctic Glass" -> Color(0xFF101820); "Aurora Glass" -> Color(0xFF101426); "White Christmas" -> Color(0xFF0B1728); "Ocean Glass" -> Color(0xFF061B2B); "Sunset Glass" -> Color(0xFF261326); "Forest Glass" -> Color(0xFF071B16); "Lavender Glass" -> Color(0xFF171329); "Crimson Glass" -> Color(0xFF1B0B13); "Rose Glass" -> Color(0xFF24121D); "Sapphire Glass" -> Color(0xFF08162B); "Copper Glass" -> Color(0xFF24170F); "Pink Glass" -> Color(0xFF241321); "Teal Glass" -> Color(0xFF071F20); "Amethyst Glass" -> Color(0xFF1C1230); else -> Color(0xFF090D17) }
+    val themeSurface = when (selectedTheme) { "Mono Glass" -> Color(0xFF202020); "Arctic Glass" -> Color(0xFF1D2A34); "Aurora Glass" -> Color(0xFF20213A); "White Christmas" -> Color(0xFF263B55); "Ocean Glass" -> Color(0xFF12384A); "Sunset Glass" -> Color(0xFF49263A); "Forest Glass" -> Color(0xFF183D31); "Lavender Glass" -> Color(0xFF302747); "Crimson Glass" -> Color(0xFF492033); "Rose Glass" -> Color(0xFF51283B); "Sapphire Glass" -> Color(0xFF17385E); "Copper Glass" -> Color(0xFF563820); "Pink Glass" -> Color(0xFF55304D); "Teal Glass" -> Color(0xFF15504D); "Amethyst Glass" -> Color(0xFF49336B); else -> Color(0xFF171F30) }
     val accentChoices = listOf("Ice Blue" to Color(0xFFBFD8FF), "Violet" to Color(0xFFC7A8FF), "Rose" to Color(0xFFFFB7D5), "Mint" to Color(0xFF9FE8D1), "Amber" to Color(0xFFFFD39A), "White" to Color(0xFFF4F6FF))
     val isChristmas = selectedTheme == "White Christmas" || selectedBackdrop == "Christmas"
     val themeAccent = if (isChristmas) Color(0xFFF3FAFF) else accentChoices.firstOrNull { it.first == selectedAccentName }?.second ?: Color(0xFFDDE7FF)
@@ -462,7 +462,7 @@ private fun OfflineMusicScreen(
                         update = { view -> view.setVideo(backgroundVideoUri, backgroundVideoFit) },
                         modifier = Modifier.fillMaxSize()
                     )
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f)))
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (0.18f + glassStrength * 0.22f).coerceIn(0.18f, 0.42f))))
                 }
                 Column(Modifier.fillMaxSize().then(if (backgroundVideoUri.isNullOrBlank()) Modifier.background(backdropBrush) else Modifier.background(Color.Transparent)).drawBehind {
                 if (backgroundVideoUri.isNullOrBlank() && isChristmas) {
@@ -626,7 +626,13 @@ private fun OfflineMusicScreen(
                             Triple("Sunset Glass", "Warm dusk gradients with coral and peach accents", listOf(Color(0xFF261326), Color(0xFF8B4660), Color(0xFFFFB98E))),
                             Triple("Forest Glass", "Dark evergreen tones with fresh mint highlights", listOf(Color(0xFF071B16), Color(0xFF245B48), Color(0xFF9BE6C1))),
                             Triple("Lavender Glass", "Soft violet haze with pale lilac glass", listOf(Color(0xFF171329), Color(0xFF514477), Color(0xFFE1D2FF))),
-                            Triple("Crimson Glass", "Rich dark red with clean ruby highlights", listOf(Color(0xFF1B0B13), Color(0xFF65243A), Color(0xFFFFA9BD)))
+                            Triple("Crimson Glass", "Rich dark red with clean ruby highlights", listOf(Color(0xFF1B0B13), Color(0xFF65243A), Color(0xFFFFA9BD))),
+                            Triple("Rose Glass", "Soft rosewood tones with blush highlights", listOf(Color(0xFF24121D), Color(0xFF87445D), Color(0xFFFFC2D5))),
+                            Triple("Sapphire Glass", "Deep sapphire blue with electric ice accents", listOf(Color(0xFF08162B), Color(0xFF24558B), Color(0xFF9CCBFF))),
+                            Triple("Copper Glass", "Dark copper and bronze with warm highlights", listOf(Color(0xFF24170F), Color(0xFF81532F), Color(0xFFFFD2A1))),
+                            Triple("Pink Glass", "Modern dark pink glass with bright rose accents", listOf(Color(0xFF241321), Color(0xFF854C78), Color(0xFFFFBDEB))),
+                            Triple("Teal Glass", "Deep teal with clean aqua highlights", listOf(Color(0xFF071F20), Color(0xFF23736E), Color(0xFF9AF2E7))),
+                            Triple("Amethyst Glass", "Rich amethyst purple with lilac glow", listOf(Color(0xFF1C1230), Color(0xFF634A91), Color(0xFFE0C9FF)))
                         )
                         themeOptions.forEach { option ->
                             val chosen = selectedTheme == option.first
@@ -792,7 +798,7 @@ private fun OfflineMusicScreen(
                                      normaliseTrackText(local.artist) == normaliseTrackText(artist))
                             }
                         }
-                        Card(Modifier.fillMaxWidth().padding(vertical = 9.dp), shape = RoundedCornerShape(25.dp), colors = CardDefaults.cardColors(containerColor = Color(0x66404D68))) {
+                        Card(Modifier.fillMaxWidth().padding(vertical = 9.dp), shape = RoundedCornerShape(25.dp), colors = CardDefaults.cardColors(containerColor = glassPanel)) {
                             Column(Modifier.padding(20.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.QueueMusic, null, tint = Color(0xFFEAF1FF))
@@ -1034,7 +1040,7 @@ private fun OfflineMusicScreen(
                         Text("${visibleTracks.size} TRACKS", color = Color.Gray, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = { shuffle = !shuffle }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffle) Color(0xFFEAF1FF) else Color.Gray); Text("Shuffle") }
                     }
-                    Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                         visibleTracks.forEach { track ->
                             Row(Modifier.fillMaxWidth().clickable { current = track; playTrack(Uri.parse(track.uri)) { playing = it } }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(58.dp).background(Brush.linearGradient(listOf(Color(0xFF7B8BAA), Color(0xFF394A6A), Color(0xFF5A5481))), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFEAF1FF), modifier = Modifier.size(25.dp)) }
