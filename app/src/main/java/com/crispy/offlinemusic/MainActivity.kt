@@ -16,6 +16,7 @@ import android.view.TextureView
 import android.widget.FrameLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -399,12 +400,12 @@ private fun OfflineMusicScreen(
     }
 
     val visibleTracks = tracks.filter { it.title.contains(search, true) || it.artist.contains(search, true) }
-    val themeBackground = when (selectedTheme) { "Mono Glass" -> Color(0xFF080808); "Arctic Glass" -> Color(0xFF101820); "Aurora Glass" -> Color(0xFF101426); "White Christmas" -> Color(0xFF0B1728); else -> Color(0xFF090D17) }
-    val themeSurface = when (selectedTheme) { "Mono Glass" -> Color(0xFF202020); "Arctic Glass" -> Color(0xFF1D2A34); "Aurora Glass" -> Color(0xFF20213A); "White Christmas" -> Color(0xFF263B55); else -> Color(0xFF171F30) }
+    val themeBackground = when (selectedTheme) { "Mono Glass" -> Color(0xFF080808); "Arctic Glass" -> Color(0xFF101820); "Aurora Glass" -> Color(0xFF101426); "White Christmas" -> Color(0xFF0B1728); "Ocean Glass" -> Color(0xFF061B2B); "Sunset Glass" -> Color(0xFF261326); "Forest Glass" -> Color(0xFF071B16); "Lavender Glass" -> Color(0xFF171329); "Crimson Glass" -> Color(0xFF1B0B13); else -> Color(0xFF090D17) }
+    val themeSurface = when (selectedTheme) { "Mono Glass" -> Color(0xFF202020); "Arctic Glass" -> Color(0xFF1D2A34); "Aurora Glass" -> Color(0xFF20213A); "White Christmas" -> Color(0xFF263B55); "Ocean Glass" -> Color(0xFF12384A); "Sunset Glass" -> Color(0xFF49263A); "Forest Glass" -> Color(0xFF183D31); "Lavender Glass" -> Color(0xFF302747); "Crimson Glass" -> Color(0xFF492033); else -> Color(0xFF171F30) }
     val accentChoices = listOf("Ice Blue" to Color(0xFFBFD8FF), "Violet" to Color(0xFFC7A8FF), "Rose" to Color(0xFFFFB7D5), "Mint" to Color(0xFF9FE8D1), "Amber" to Color(0xFFFFD39A), "White" to Color(0xFFF4F6FF))
     val isChristmas = selectedTheme == "White Christmas" || selectedBackdrop == "Christmas"
     val themeAccent = if (isChristmas) Color(0xFFF3FAFF) else accentChoices.firstOrNull { it.first == selectedAccentName }?.second ?: Color(0xFFDDE7FF)
-    val backdropColors = when (selectedBackdrop) { "Nebula" -> listOf(Color(0xFF080A18), Color(0xFF252044), Color(0xFF101A32)); "Deep Space" -> listOf(Color(0xFF03060D), Color(0xFF142238), Color(0xFF080F1E)); "Rose Haze" -> listOf(Color(0xFF100B18), Color(0xFF382238), Color(0xFF20182C)); "Emerald Night" -> listOf(Color(0xFF06120F), Color(0xFF183B37), Color(0xFF101D2B)); "Christmas" -> listOf(Color(0xFF09172B), Color(0xFF284B70), Color(0xFFB8D4E8), Color(0xFF10243C)); else -> listOf(Color(0xFF070B17), Color(0xFF27375A), Color(0xFF29234B)) }
+    val backdropColors = when (selectedBackdrop) { "Nebula" -> listOf(Color(0xFF080A18), Color(0xFF252044), Color(0xFF101A32)); "Deep Space" -> listOf(Color(0xFF03060D), Color(0xFF142238), Color(0xFF080F1E)); "Rose Haze" -> listOf(Color(0xFF100B18), Color(0xFF382238), Color(0xFF20182C)); "Emerald Night" -> listOf(Color(0xFF06120F), Color(0xFF183B37), Color(0xFF101D2B)); "Christmas" -> listOf(Color(0xFF09172B), Color(0xFF284B70), Color(0xFFB8D4E8), Color(0xFF10243C)); "Ocean" -> listOf(Color(0xFF031521), Color(0xFF08718A), Color(0xFF123B67)); "Sunset" -> listOf(Color(0xFF1B1024), Color(0xFF9B455E), Color(0xFFE99A71)); "Forest" -> listOf(Color(0xFF04140F), Color(0xFF1F6248), Color(0xFF183A38)); "Lavender" -> listOf(Color(0xFF151027), Color(0xFF65518A), Color(0xFF31264C)); "Crimson" -> listOf(Color(0xFF160811), Color(0xFF772B42), Color(0xFF32162B)); else -> listOf(Color(0xFF070B17), Color(0xFF27375A), Color(0xFF29234B)) }
     val backdropBrush = Brush.linearGradient(backdropColors)
     val glassPanel = (if (isChristmas) Color(0xFFEAF6FF) else Color(0xFFB9C9E8)).copy(alpha = if (isChristmas) (glassStrength * 0.58f).coerceIn(0.16f, 0.48f) else glassStrength)
     val glowTint = (if (isChristmas) Color(0xFFDDF2FF) else themeAccent).copy(alpha = glowStrength * 0.24f)
@@ -444,7 +445,7 @@ private fun OfflineMusicScreen(
                     NavigationBar(containerColor = if (isChristmas) Color(0xDDDAEAF6) else Color(0xEE111A2B)) {
                         listOf("Songs", "Playlists", "Discover", "Settings").forEach { tab ->
                             NavigationBarItem(
-                                selected = selectedTab == tab, onClick = { selectedTab = tab },
+                                selected = selectedTab == tab, onClick = { if (selectedTab != tab) search = ""; selectedTab = tab },
                                 colors = NavigationBarItemDefaults.colors(selectedIconColor = if (isChristmas) Color(0xFF18324B) else themeAccent, selectedTextColor = if (isChristmas) Color(0xFF18324B) else themeAccent, indicatorColor = if (isChristmas) Color(0xCCF7FCFF) else Color(0x334B5D7A), unselectedIconColor = if (isChristmas) Color(0xFFEAF6FF) else Color(0xFFB9C3D8), unselectedTextColor = if (isChristmas) Color(0xFFEAF6FF) else Color(0xFFB9C3D8)),
                                 icon = { Icon(when (tab) { "Playlists" -> Icons.Default.QueueMusic; "Settings" -> Icons.Default.Settings; "Discover" -> Icons.Default.FolderOpen; else -> Icons.Default.PlayArrow }, tab) },
                                 label = { Text(tab) }
@@ -620,7 +621,12 @@ private fun OfflineMusicScreen(
                             Triple("Mono Glass", "Black, charcoal and clean white frosted glass", listOf(Color(0xFF080808), Color(0xFF303030), Color(0xFFF5F5F5))),
                             Triple("Arctic Glass", "Icy charcoal with pale silver-blue accents", listOf(Color(0xFF101820), Color(0xFF344B5A), Color(0xFFBDEBFF))),
                             Triple("Aurora Glass", "Midnight purple with soft violet highlights", listOf(Color(0xFF101426), Color(0xFF40365F), Color(0xFFC6B7FF))),
-                            Triple("White Christmas", "Snowy fir forest, silver frost and falling snowflakes", listOf(Color(0xFF0B1C31), Color(0xFFBFD9EC), Color(0xFFF8FCFF)))
+                            Triple("White Christmas", "Snowy fir forest, silver frost and falling snowflakes", listOf(Color(0xFF0B1C31), Color(0xFFBFD9EC), Color(0xFFF8FCFF))),
+                            Triple("Ocean Glass", "Deep ocean blue with bright aqua highlights", listOf(Color(0xFF061B2B), Color(0xFF12617A), Color(0xFF8DEBFF))),
+                            Triple("Sunset Glass", "Warm dusk gradients with coral and peach accents", listOf(Color(0xFF261326), Color(0xFF8B4660), Color(0xFFFFB98E))),
+                            Triple("Forest Glass", "Dark evergreen tones with fresh mint highlights", listOf(Color(0xFF071B16), Color(0xFF245B48), Color(0xFF9BE6C1))),
+                            Triple("Lavender Glass", "Soft violet haze with pale lilac glass", listOf(Color(0xFF171329), Color(0xFF514477), Color(0xFFE1D2FF))),
+                            Triple("Crimson Glass", "Rich dark red with clean ruby highlights", listOf(Color(0xFF1B0B13), Color(0xFF65243A), Color(0xFFFFA9BD)))
                         )
                         themeOptions.forEach { option ->
                             val chosen = selectedTheme == option.first
@@ -691,7 +697,7 @@ private fun OfflineMusicScreen(
                         }
                         Text("ATMOSPHERE", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 14.dp))
                         Text("Choose a background mood", color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall)
-                        listOf("Aurora", "Nebula", "Deep Space", "Rose Haze", "Emerald Night", "Christmas").forEach { mood ->
+                        listOf("Aurora", "Nebula", "Deep Space", "Rose Haze", "Emerald Night", "Christmas", "Ocean", "Sunset", "Forest", "Lavender", "Crimson").forEach { mood ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (selectedBackdrop == mood) glassPanel else Color(0x332C3850)).clickable {
                                 selectedBackdrop = mood
                                 prefs.edit().putString("app_backdrop", mood).apply()
@@ -1008,8 +1014,8 @@ private fun OfflineMusicScreen(
                         Text("${visibleTracks.size} TRACKS", color = Color.Gray, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = { shuffle = !shuffle }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffle) Color(0xFFEAF1FF) else Color.Gray); Text("Shuffle") }
                     }
-                    LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
-                        items(visibleTracks, key = { it.uri }) { track ->
+                    Column(Modifier.fillMaxWidth()) {
+                        visibleTracks.forEach { track ->
                             Row(Modifier.fillMaxWidth().clickable { current = track; playTrack(Uri.parse(track.uri)) { playing = it } }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(58.dp).background(Brush.linearGradient(listOf(Color(0xFF7B8BAA), Color(0xFF394A6A), Color(0xFF5A5481))), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFEAF1FF), modifier = Modifier.size(25.dp)) }
                                 Spacer(Modifier.width(12.dp))
