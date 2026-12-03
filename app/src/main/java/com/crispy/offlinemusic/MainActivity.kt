@@ -10,7 +10,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.compose.ui.viewinterop.AndroidView
-import android.widget.VideoView
+import android.graphics.Matrix
+import android.media.MediaPlayer
+import android.view.Surface
+import android.view.TextureView
+import android.widget.FrameLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
@@ -59,6 +63,111 @@ import java.util.zip.ZipInputStream
 import kotlin.math.sin
 
 private data class Track(val uri: String, val title: String, val artist: String = "Unknown artist", val batchId: Long = 0L)
+
+private class VideoWallpaperView(context: Context) : FrameLayout(context), TextureView.SurfaceTextureListener {
+    private val texture = TextureView(context)
+    private var player: MediaPlayer? = null
+    private var videoUri: Uri? = null
+    private var fitMode: String = "Fill screen"
+    private var surface: Surface? = null
+
+    init {
+        clipChildren = true
+        clipToPadding = true
+        texture.surfaceTextureListener = this
+        addView(texture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    fun setVideo(uriText: String?, mode: String) {
+        val nextUri = uriText?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+        val uriChanged = nextUri != videoUri
+        videoUri = nextUri
+        val modeChanged = mode != fitMode
+        fitMode = mode
+        if (uriChanged) {
+            releasePlayer()
+            if (texture.isAvailable) prepareVideo()
+        } else if (modeChanged) {
+            adjustVideoTransform()
+        }
+    }
+
+    private fun prepareVideo() {
+        val uri = videoUri ?: return
+        val textureSurface = texture.surfaceTexture ?: return
+        releasePlayer()
+        surface = Surface(textureSurface)
+        player = MediaPlayer().apply {
+            setDataSource(context, uri)
+            setSurface(surface)
+            isLooping = true
+            setVolume(0f, 0f)
+            setOnVideoSizeChangedListener { _, _, _ -> adjustVideoTransform() }
+            setOnPreparedListener {
+                adjustVideoTransform()
+                start()
+            }
+            setOnErrorListener { _, _, _ -> true }
+            prepareAsync()
+        }
+    }
+
+    private fun adjustVideoTransform() {
+        val width = width.toFloat()
+        val height = height.toFloat()
+        val videoWidth = player?.videoWidth?.toFloat() ?: 0f
+        val videoHeight = player?.videoHeight?.toFloat() ?: 0f
+        if (width <= 0f || height <= 0f || videoWidth <= 0f || videoHeight <= 0f) return
+        val sx = width / videoWidth
+        val sy = height / videoHeight
+        val matrix = Matrix()
+        when (fitMode) {
+            "Stretch to screen" -> matrix.setScale(sx, sy)
+            "Fit entire video" -> {
+                val scale = minOf(sx, sy)
+                val dx = (width - videoWidth * scale) / 2f
+                val dy = (height - videoHeight * scale) / 2f
+                matrix.setScale(scale, scale)
+                matrix.postTranslate(dx, dy)
+            }
+            else -> {
+                val scale = maxOf(sx, sy)
+                val dx = (width - videoWidth * scale) / 2f
+                val dy = (height - videoHeight * scale) / 2f
+                matrix.setScale(scale, scale)
+                matrix.postTranslate(dx, dy)
+            }
+        }
+        texture.setTransform(matrix)
+    }
+
+    private fun releasePlayer() {
+        runCatching { player?.stop() }
+        player?.release()
+        player = null
+        surface?.release()
+        surface = null
+    }
+
+    override fun onSurfaceTextureAvailable(surfaceTexture: android.graphics.SurfaceTexture, width: Int, height: Int) {
+        if (videoUri != null) prepareVideo()
+    }
+    override fun onSurfaceTextureSizeChanged(surfaceTexture: android.graphics.SurfaceTexture, width: Int, height: Int) = adjustVideoTransform()
+    override fun onSurfaceTextureDestroyed(surfaceTexture: android.graphics.SurfaceTexture): Boolean {
+        releasePlayer()
+        return true
+    }
+    override fun onSurfaceTextureUpdated(surfaceTexture: android.graphics.SurfaceTexture) = Unit
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        adjustVideoTransform()
+    }
+    override fun onDetachedFromWindow() {
+        releasePlayer()
+        super.onDetachedFromWindow()
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private var player: MediaPlayer? = null
@@ -173,6 +282,7 @@ private fun OfflineMusicScreen(
     }
     var selectedTab by remember { mutableStateOf("Songs") }
     var backgroundVideoUri by remember { mutableStateOf(prefs.getString("background_video_uri", null)) }
+    var backgroundVideoFit by remember { mutableStateOf(prefs.getString("background_video_fit", "Fill screen") ?: "Fill screen") }
     var selectedTheme by remember { mutableStateOf(prefs.getString("app_theme", "Midnight Glass") ?: "Midnight Glass") }
     var selectedBackdrop by remember { mutableStateOf(prefs.getString("app_backdrop", "Aurora") ?: "Aurora") }
     var selectedAccentName by remember { mutableStateOf(prefs.getString("app_accent", "Ice Blue") ?: "Ice Blue") }
@@ -348,21 +458,11 @@ private fun OfflineMusicScreen(
             Box(Modifier.fillMaxSize()) {
                 if (!backgroundVideoUri.isNullOrBlank()) {
                     AndroidView(
-                        factory = { VideoView(it) },
-                        update = { view ->
-                            val uri = backgroundVideoUri
-                            if (!uri.isNullOrBlank() && view.tag != uri) {
-                                view.tag = uri
-                                view.setVideoURI(Uri.parse(uri))
-                                view.setOnPreparedListener { media ->
-                                    media.isLooping = true
-                                    media.setVolume(0f, 0f)
-                                    view.start()
-                                }
-                            }
-                        },
+                        factory = { VideoWallpaperView(it) },
+                        update = { view -> view.setVideo(backgroundVideoUri, backgroundVideoFit) },
                         modifier = Modifier.fillMaxSize()
                     )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f)))
                 }
                 Column(Modifier.fillMaxSize().then(if (backgroundVideoUri.isNullOrBlank()) Modifier.background(backdropBrush) else Modifier.background(Color.Transparent)).drawBehind {
                 if (backgroundVideoUri.isNullOrBlank() && isChristmas) {
@@ -564,6 +664,31 @@ private fun OfflineMusicScreen(
                                 prefs.edit().remove("background_video_uri").apply()
                                 message = "Video background removed."
                             }, modifier = Modifier.fillMaxWidth()) { Text("REMOVE VIDEO · USE ANIMATED THEME") }
+                        }
+                        if (!backgroundVideoUri.isNullOrBlank()) {
+                            Text("VIDEO FIT", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 12.dp))
+                            Text("Choose how the video fills your screen. Stretch can change the shape of people or objects.", color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall)
+                            listOf("Fill screen", "Stretch to screen", "Fit entire video").forEach { mode ->
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                        .background(if (backgroundVideoFit == mode) glassPanel else Color(0x332C3850))
+                                        .clickable {
+                                            backgroundVideoFit = mode
+                                            prefs.edit().putString("background_video_fit", mode).apply()
+                                        }.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(mode, color = Color.White, fontWeight = FontWeight.Medium)
+                                        Text(when (mode) {
+                                            "Stretch to screen" -> "Fills the full height and width, even if proportions change"
+                                            "Fit entire video" -> "Shows the whole video with possible empty bars"
+                                            else -> "Fills the screen while keeping proportions; edges may be cropped"
+                                        }, color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    if (backgroundVideoFit == mode) Text("✓", color = themeAccent, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                         Text("ATMOSPHERE", color = themeAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 14.dp))
                         Text("Choose a background mood", color = Color(0xFFB9C3D8), style = MaterialTheme.typography.bodySmall)
